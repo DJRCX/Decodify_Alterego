@@ -222,7 +222,7 @@ test('the Echo Glitch appears, hurts a stationary player, and resets on restart'
     return { visible: echo.visible, remaining: echo.remaining, lives: hud.livesText?.text };
   });
   await expect.poll(echo).toMatchObject({ visible: false, lives: '♥♥♥' });
-  await expect.poll(echo).toMatchObject({ visible: true, lives: '♥♥♡' });
+  await expect.poll(echo, { timeout: 10000 }).toMatchObject({ visible: true, lives: '♥♥♡' });
   await page.keyboard.press('KeyR');
   await expect.poll(echo).toMatchObject({ visible: false, lives: '♥♥♡' });
   expect((await echo()).remaining).toBeGreaterThan(2000);

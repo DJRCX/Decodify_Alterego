@@ -25,10 +25,14 @@ export class PauseScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay - 1);
 
     this.add
-      .rectangle(GAME.WIDTH / 2, 263, 468, 378, NEON.panel, 0.99)
-      .setStrokeStyle(1, NEON.border)
+      .rectangle(GAME.WIDTH / 2, 263, 474, 384, NEON.cyan, 0)
+      .setStrokeStyle(4, NEON.cyan, 0.16)
       .setDepth(DEPTH.overlay - 1);
-    this.add.rectangle(GAME.WIDTH / 2, 75, 468, 2, NEON.cyan).setDepth(DEPTH.overlay);
+    this.add
+      .rectangle(GAME.WIDTH / 2, 263, 468, 378, NEON.panel, 0.96)
+      .setStrokeStyle(1.5, NEON.border)
+      .setDepth(DEPTH.overlay - 1);
+    this.add.rectangle(GAME.WIDTH / 2, 75, 468, 3, NEON.cyan).setDepth(DEPTH.overlay);
     this.add
       .text(GAME.WIDTH / 2, 105, 'DECODIFY  //  SIGNAL LOST', {
         fontFamily: GAME.MONO,

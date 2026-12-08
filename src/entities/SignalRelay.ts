@@ -6,15 +6,26 @@ import { RelayContact } from '@/systems/signal';
 import type { RelayCircuit } from '@/systems/signal';
 import type { RelayPhase } from '@/types';
 
-export const RELAY_COLOR = { blue: 0x51d9ff, red: 0xff567d } satisfies Record<RelayPhase, number>;
+export const RELAY_COLOR = { blue: 0x38f5ff, red: 0xff467e } satisfies Record<RelayPhase, number>;
 
 export class SignalRelay extends Phaser.GameObjects.Image {
   private contact = new RelayContact();
+  private halo?: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, TEX.relay);
     scene.add.existing(this);
     this.setDepth(DEPTH.items);
+
+    if (scene.textures.exists(TEX.glow)) {
+      this.halo = scene.add
+        .image(x, y, TEX.glow)
+        .setDepth(DEPTH.items - 1)
+        .setTint(RELAY_COLOR.blue)
+        .setScale(1.15)
+        .setAlpha(0.28);
+      this.once('destroy', () => this.halo?.destroy());
+    }
   }
 
   step(player: Phaser.Physics.Arcade.Body, circuit: RelayCircuit, time: number): boolean {
@@ -22,7 +33,9 @@ export class SignalRelay extends Phaser.GameObjects.Image {
   }
 
   showPhase(phase: RelayPhase, flash: boolean): void {
-    this.setTint(flash ? NEON.white : RELAY_COLOR[phase]);
+    const color = flash ? NEON.white : RELAY_COLOR[phase];
+    this.setTint(color);
+    this.halo?.setTint(color);
   }
 }
 

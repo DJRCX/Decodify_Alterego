@@ -18,8 +18,9 @@ const config: Phaser.Types.Core.GameConfig = {
   parent: 'game',
   width: GAME.WIDTH,
   height: GAME.HEIGHT,
-  backgroundColor: '#0d1117',
-  pixelArt: true,
+  backgroundColor: '#050712',
+  pixelArt: false,
+  antialias: false,
   roundPixels: true,
   scale: {
     mode: Phaser.Scale.FIT,
