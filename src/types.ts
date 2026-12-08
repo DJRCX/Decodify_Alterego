@@ -25,6 +25,38 @@ export interface SpawnSpec {
   [key: string]: unknown;
 }
 
+export type RelayPhase = 'blue' | 'red';
+
+export const SIGNAL_OBJECT = {
+  relay: 'switch.relay',
+  bridge: 'platform.relay',
+  glitch: 'platform.glitch',
+  echo: 'enemy.echo',
+} as const;
+
+export const GLITCH_DEFAULT_PERIOD = 3600;
+
+export interface RelaySwitchSpec extends SpawnSpec {
+  type: typeof SIGNAL_OBJECT.relay;
+}
+
+export interface RelayBridgeSpec extends SpawnSpec {
+  type: typeof SIGNAL_OBJECT.bridge;
+  phase: RelayPhase;
+  width?: number;
+}
+
+export interface GlitchBlockSpec extends SpawnSpec {
+  type: typeof SIGNAL_OBJECT.glitch;
+  width?: number;
+  period?: number;
+  offset?: number;
+}
+
+export interface EchoGlitchSpec extends SpawnSpec {
+  type: typeof SIGNAL_OBJECT.echo;
+}
+
 /**
  * A level is plain JSON: a rectangular ASCII map plus a list of objects.
  * See docs/LEVEL_FORMAT.md for a guided tour.
@@ -77,6 +109,7 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
+  'signal:changed': { phase?: RelayPhase; echoSeconds?: number };
 }
 
 /** Result handed to the ResultScene. */

@@ -1,5 +1,6 @@
 import { EMPTY_CHARS, TILE_KINDS, kindForChar } from '../data/legend';
 import type { LevelDef, SpawnSpec, TileKind } from '../types';
+import { SIGNAL_OBJECT } from '../types';
 
 export interface ValidationResult {
   errors: string[];
@@ -120,6 +121,7 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     fail('`objects` must be an array when provided');
   } else {
     const goals: SpawnSpec[] = [];
+    let echoes = 0;
     objects.forEach((object, index) => {
       if (!isRecord(object)) {
         fail(`objects[${index}] must be an object`);
@@ -137,6 +139,36 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
         warn(`objects[${index}] (${object.type}) is outside the map`);
       }
       if (object.type === 'goal') goals.push(object as SpawnSpec);
+      const label = `objects[${index}] (${object.type})`;
+      if (object.type === SIGNAL_OBJECT.bridge || object.type === SIGNAL_OBJECT.glitch) {
+        const span = object.width === undefined ? 1 : object.width;
+        if (!isFiniteNumber(span) || span <= 0 || span > width) {
+          fail(`${label} needs a positive width no larger than the map`);
+        } else if (object.x + 0.5 - span / 2 < 0 || object.x + 0.5 + span / 2 > width) {
+          fail(`${label} platform extends outside the map`);
+        }
+      }
+      if (
+        object.type === SIGNAL_OBJECT.bridge &&
+        object.phase !== 'red' &&
+        object.phase !== 'blue'
+      ) {
+        fail(`${label} phase must be "red" or "blue"`);
+      }
+      if (object.type === SIGNAL_OBJECT.glitch) {
+        if (
+          object.period !== undefined &&
+          (!isFiniteNumber(object.period) || object.period < 1000)
+        ) {
+          fail(`${label} period must be at least 1000 ms`);
+        }
+        if (object.offset !== undefined && !isFiniteNumber(object.offset)) {
+          fail(`${label} offset must be a finite number of milliseconds`);
+        }
+      }
+      if (object.type === SIGNAL_OBJECT.echo && ++echoes > 1) {
+        fail(`${label} only one Echo Glitch is allowed per level`);
+      }
     });
 
     if (goals.length === 0) {

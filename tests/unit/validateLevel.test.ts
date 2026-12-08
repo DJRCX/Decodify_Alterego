@@ -15,6 +15,39 @@ function level(overrides: Record<string, unknown> = {}): Record<string, unknown>
 }
 
 describe('validateLevel', () => {
+  it('accepts signal objects with tile spans and millisecond timing', () => {
+    const result = validateLevel(
+      level({
+        objects: [
+          { type: 'goal', x: 3, y: 2 },
+          { type: 'switch.relay', x: 1, y: 2 },
+          { type: 'platform.relay', x: 2, y: 2, phase: 'red', width: 2 },
+          { type: 'platform.glitch', x: 2, y: 1, period: 2400, offset: -800 },
+          { type: 'enemy.echo', x: 1, y: 2 },
+        ],
+      }),
+    );
+    expect(result).toEqual({ errors: [], warnings: [] });
+  });
+
+  it('rejects invalid signal object fields and duplicate echoes', () => {
+    const { errors } = validateLevel(
+      level({
+        objects: [
+          { type: 'goal', x: 3, y: 2 },
+          { type: 'platform.relay', x: 2, y: 2, phase: 'green', width: 0 },
+          { type: 'platform.glitch', x: 0, y: 1, width: 2, period: 0, offset: 'late' },
+          { type: 'enemy.echo', x: 1, y: 2 },
+          { type: 'enemy.echo', x: 1, y: 2 },
+        ],
+      }),
+    );
+    expect(errors).toHaveLength(6);
+    expect(errors.join('\n')).toMatch(/phase must be/);
+    expect(errors.join('\n')).toMatch(/period must be/);
+    expect(errors.join('\n')).toMatch(/only one Echo Glitch/);
+  });
+
   it('accepts a well-formed level', () => {
     const { errors, warnings } = validateLevel(level(), 'ok.json');
     expect(errors).toEqual([]);

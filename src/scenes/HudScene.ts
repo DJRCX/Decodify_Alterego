@@ -5,9 +5,11 @@ import { addDisplayOverlay } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { playSfx } from '@/core/sfx';
 import { TEX } from '@/core/textures';
+import { RELAY_COLOR } from '@/entities/SignalRelay';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
+import { SIGNAL_OBJECT, type GameEvents } from '@/types';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -32,6 +34,12 @@ export class HudScene extends Phaser.Scene {
   create(data: { levelId?: string }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
+    const hasSignal = level?.objects?.some(
+      ({ type }) =>
+        type === SIGNAL_OBJECT.relay ||
+        type === SIGNAL_OBJECT.bridge ||
+        type === SIGNAL_OBJECT.echo,
+    );
     addDisplayOverlay(this, DEPTH.hud - 2);
 
     this.add
@@ -88,7 +96,7 @@ export class HudScene extends Phaser.Scene {
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, 72, '', {
+      .text(GAME.WIDTH / 2, hasSignal ? 106 : 72, '', {
         fontFamily: GAME.MONO,
         fontSize: '14px',
         color: hex(NEON.white),
@@ -102,6 +110,51 @@ export class HudScene extends Phaser.Scene {
       .setAlpha(0);
 
     this.refreshStats();
+
+    if (hasSignal) {
+      const relay = this.add
+        .text(GAME.WIDTH / 2, 63, '', {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          fontStyle: 'bold',
+          backgroundColor: hex(NEON.panel),
+          padding: { x: 10, y: 5 },
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(DEPTH.hud);
+      const echo = this.add
+        .text(GAME.WIDTH - 28, 63, '', {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: hex(NEON.magenta),
+          backgroundColor: hex(NEON.panel),
+          padding: { x: 10, y: 5 },
+        })
+        .setOrigin(1, 0)
+        .setDepth(DEPTH.hud);
+      const showSignal = ({ phase, echoSeconds }: GameEvents['signal:changed']) => {
+        relay.setVisible(Boolean(phase));
+        if (phase)
+          relay
+            .setText(`RELAY  //  ${phase.toUpperCase()} ${phase === 'blue' ? '+' : '/'}`)
+            .setColor(hex(RELAY_COLOR[phase]));
+        echo.setVisible(echoSeconds !== undefined);
+        if (echoSeconds !== undefined)
+          echo.setText(echoSeconds > 0 ? `ECHO IN  ${echoSeconds}s` : 'ECHO ACTIVE');
+      };
+      showSignal({
+        phase: level?.objects?.some(
+          ({ type }) => type === SIGNAL_OBJECT.relay || type === SIGNAL_OBJECT.bridge,
+        )
+          ? 'blue'
+          : undefined,
+        echoSeconds: level?.objects?.some(({ type }) => type === SIGNAL_OBJECT.echo)
+          ? 3
+          : undefined,
+      });
+      this.unsubscribers.push(bus.on('signal:changed', showSignal));
+    }
 
     this.unsubscribers.push(
       bus.on('coins:changed', () => this.refreshStats()),

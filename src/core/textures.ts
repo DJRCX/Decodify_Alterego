@@ -28,6 +28,10 @@ export const TEX = {
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
   display: 'signal-display',
+  relay: 'signal-relay',
+  relayRed: 'relay-red',
+  relayBlue: 'relay-blue',
+  glitchBlock: 'glitch-block',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -364,6 +368,47 @@ function drawDisplay(ctx: Ctx): void {
 
 export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.display, GAME.WIDTH, GAME.HEIGHT, drawDisplay);
+  makeCanvas(scene, TEX.relay, 32, 32, (ctx) => {
+    glow(ctx, NEON.white, 4);
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = '#515c76';
+    ctx.lineWidth = 2;
+    path(
+      ctx,
+      [
+        [16, 3],
+        [28, 16],
+        [16, 29],
+        [4, 16],
+      ],
+      true,
+    );
+    ctx.fill();
+    ctx.stroke();
+    path(ctx, [
+      [11, 16],
+      [15, 20],
+      [22, 12],
+    ]);
+    ctx.stroke();
+  });
+  for (const [texture, pattern] of [
+    [TEX.relayRed, '/'],
+    [TEX.relayBlue, '+'],
+    [TEX.glitchBlock, '='],
+  ]) {
+    makeCanvas(scene, texture, 32, 16, (ctx) => {
+      ctx.fillStyle = '#363a52';
+      ctx.fillRect(0, 1, 32, 14);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 32, 2);
+      ctx.fillStyle = '#b6bdd2';
+      ctx.fillRect(0, 14, 32, 1);
+      ctx.fillRect(0, 4, 1, 8);
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText(pattern, 12, 12);
+    });
+  }
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);

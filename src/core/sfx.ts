@@ -37,6 +37,30 @@ const VOICES = {
     ],
   },
   menu: { wave: 'sine', gain: 0.105, tones: [[480, 740, 0.072]] },
+  relay: {
+    wave: 'triangle',
+    gain: 0.12,
+    tones: [
+      [330, 515, 0.09],
+      [660, 880, 0.12, 0.06],
+    ],
+  },
+  glitch: {
+    wave: 'square',
+    gain: 0.032,
+    tones: [
+      [180, 240, 0.07],
+      [240, 145, 0.1, 0.13],
+    ],
+  },
+  echo: {
+    wave: 'sawtooth',
+    gain: 0.07,
+    tones: [
+      [145, 300, 0.21],
+      [233, 116, 0.31, 0.11],
+    ],
+  },
 } as const satisfies Record<string, Voice>;
 
 let context: AudioContext | undefined;

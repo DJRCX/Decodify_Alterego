@@ -173,6 +173,62 @@ test('zero grace periods preserve jump and S drops through a one-way platform', 
   await expect.poll(playerY).toBeGreaterThan(410);
 });
 
+test('the campaign unlocks all four routes in order and U exposes every route', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToLevel(page);
+  const result = () => page.evaluate(() => (window as any).__DECODIFY__.scene.getScene('Result').result);
+  const unlocked = () => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('decodify.save.v1') ?? '{}').unlocked ?? [],
+  );
+  const activeLevel = () => page.evaluate(() => (window as any).__DECODIFY__.scene.getScene('Game').levelDef.id);
+
+  for (const [id, next] of [['1-1', '1-2'], ['1-2', '1-3'], ['1-3', '1-4']]) {
+    await expect.poll(activeLevel).toBe(id);
+    expect(await unlocked()).not.toContain(next);
+    await page.evaluate(() => {
+      const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+      scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
+    });
+    await expect.poll(() => activeScenes(page)).toContain('Result');
+    expect(await result()).toMatchObject({ levelId: id, outcome: 'complete' });
+    expect(await unlocked()).toContain(next);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => activeScenes(page)).toContain('Game');
+  }
+  await expect.poll(activeLevel).toBe('1-4');
+  await page.evaluate(() => localStorage.clear());
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('LevelSelect');
+  await page.keyboard.press('KeyU');
+  await expect.poll(unlocked).toEqual(['1-1', '1-2', '1-3', '1-4']);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('the Echo Glitch appears, hurts a stationary player, and resets on restart', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('LevelSelect');
+  await page.keyboard.press('KeyU');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('decodify.save.v1') ?? '{}').unlocked?.includes('1-4'));
+  await page.keyboard.press('Digit4');
+  await expect.poll(() => activeScenes(page)).toContain('Game');
+
+  const echo = () => page.evaluate(() => {
+    const game = (window as any).__DECODIFY__;
+    const echo = game.scene.getScene('Game').echo;
+    const hud = game.scene.getScene('Hud');
+    return { visible: echo.visible, remaining: echo.remaining, lives: hud.livesText?.text };
+  });
+  await expect.poll(echo).toMatchObject({ visible: false, lives: '♥♥♥' });
+  await expect.poll(echo).toMatchObject({ visible: true, lives: '♥♥♡' });
+  await page.keyboard.press('KeyR');
+  await expect.poll(echo).toMatchObject({ visible: false, lives: '♥♥♡' });
+  expect((await echo()).remaining).toBeGreaterThan(2000);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test('Signal Lost frames gameplay and plays synthesized feedback on real interactions', async ({
   page,
 }) => {

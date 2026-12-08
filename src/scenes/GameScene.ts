@@ -8,16 +8,20 @@ import { playSfx } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import type { Coin } from '@/entities/Coin';
+import type { EchoGlitch } from '@/entities/EchoGlitch';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
+import { RELAY_COLOR, type SignalRelay } from '@/entities/SignalRelay';
+import type { GlitchBlock, RelayBridge } from '@/entities/SignalPlatform';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { RelayCircuit } from '@/systems/signal';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, RunResult } from '@/types';
 
@@ -46,7 +50,16 @@ export class GameScene extends Phaser.Scene {
   level!: LevelManager;
   player!: Player;
   levelDef!: LevelDef;
+  relays: SignalRelay[] = [];
+  relayBridges: RelayBridge[] = [];
+  glitchBlocks: GlitchBlock[] = [];
+  echo?: EchoGlitch;
 
+  private circuit = new RelayCircuit();
+  private signalTime = 0;
+  private flashUntil = 0;
+  private nextGlitchSfx = 0;
+  private signalStatus = '';
   private finished = false;
   private dying = false;
   private hitstop = false;
@@ -75,6 +88,15 @@ export class GameScene extends Phaser.Scene {
     this.fallSpeed = 0;
     this.reduceMotion = prefersReducedMotion();
     this.platformPrev.clear();
+    this.circuit = new RelayCircuit();
+    this.relays = [];
+    this.relayBridges = [];
+    this.glitchBlocks = [];
+    this.echo = undefined;
+    this.signalTime = 0;
+    this.flashUntil = 0;
+    this.nextGlitchSfx = 0;
+    this.signalStatus = '';
     gameState.startLevel(def.id);
     input.clearTransient();
 
@@ -140,6 +162,7 @@ export class GameScene extends Phaser.Scene {
     this.fallSpeed = body.blocked.down ? 0 : body.velocity.y;
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    else this.updateSignal(delta);
   }
 
   /* ------------------------------------------------------------- setup */
@@ -161,6 +184,7 @@ export class GameScene extends Phaser.Scene {
       ),
     );
     this.physics.add.collider(this.player, this.groups.platforms);
+    this.physics.add.collider(this.player, [...this.relayBridges, ...this.glitchBlocks]);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
@@ -211,6 +235,40 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------- interaction */
 
+  private updateSignal(delta: number): void {
+    this.signalTime += delta;
+    const time = this.signalTime;
+    const body = this.player.body;
+    for (const relay of this.relays) {
+      if (!relay.step(body, this.circuit, time)) continue;
+      this.flashUntil = time + 140;
+      playSfx('relay');
+      this.burst(relay.x, relay.y, RELAY_COLOR[this.circuit.phase], 11);
+    }
+    const flash = time < this.flashUntil;
+    for (const relay of this.relays) relay.showPhase(this.circuit.phase, flash);
+    for (const bridge of this.relayBridges) bridge.step(this.circuit.phase, flash, body);
+    for (const block of this.glitchBlocks) {
+      if (
+        block.step(time, body, this.reduceMotion) &&
+        time >= this.nextGlitchSfx &&
+        Math.abs(block.x - this.player.x) < block.width / 2 + 180 &&
+        Math.abs(block.y - this.player.y) < 145
+      ) {
+        playSfx('glitch');
+        this.nextGlitchSfx = time + 220;
+      }
+    }
+    if (this.echo?.step(delta, this.player)) this.hurtPlayer(this.echo.x);
+    const phase = this.relays.length || this.relayBridges.length ? this.circuit.phase : undefined;
+    const echoSeconds = this.echo ? Math.ceil(this.echo.remaining / 1000) : undefined;
+    const status = `${phase}:${echoSeconds}`;
+    if (status !== this.signalStatus) {
+      this.signalStatus = status;
+      if (phase || echoSeconds !== undefined) bus.emit('signal:changed', { phase, echoSeconds });
+    }
+  }
+
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin(this.level.objectId(coin));
@@ -235,11 +293,19 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (!player.hurt(enemy.x, this.time.now)) return;
+    this.hurtPlayer(enemy.x);
+  }
+
+  private hurtPlayer(x: number): void {
+    const player = this.player;
+    if (this.dying || this.finished || !player.hurt(x, this.time.now)) return;
     playSfx('hurt');
     this.burst(player.x, player.y, NEON.magenta, 8);
     if (!this.reduceMotion) this.cameras.main.shake(130, 0.006);
-    if (!gameState.loseLife()) this.gameOver();
+    if (!gameState.loseLife()) {
+      this.echo?.reset();
+      this.gameOver();
+    }
   }
 
   private handleSpring(spring: Spring): void {
@@ -258,6 +324,7 @@ export class GameScene extends Phaser.Scene {
     if (this.dying || this.finished) return;
     this.dying = true;
 
+    this.echo?.reset();
     this.player.kill();
     const alive = gameState.loseLife();
     playSfx('hurt');
@@ -271,6 +338,7 @@ export class GameScene extends Phaser.Scene {
 
   private gameOver(): void {
     if (this.finished) return;
+    this.dying = true;
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 
