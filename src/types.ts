@@ -86,10 +86,12 @@ export type ThemeName = 'meadow' | 'cave' | 'dusk';
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
   sky: number;
+  skyHorizon: number;
   hillFar: number;
   hillNear: number;
   cloud: number;
   accent: number;
+  secondary: number;
 }
 
 /** Payloads for the global event bus. Add your own events here. */

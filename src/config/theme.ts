@@ -1,19 +1,28 @@
 import type { Theme, ThemeName } from '@/types';
 
 export const NEON = {
-  void: 0x070917,
-  panel: 0x10182d,
-  raised: 0x192844,
-  border: 0x42617e,
-  cyan: 0x51f7ff,
-  magenta: 0xff71d9,
-  lime: 0xcaff74,
-  white: 0xf1f9ff,
-  muted: 0xb4c8df,
+  void: 0x050712,
+  panel: 0x0c1326,
+  raised: 0x152340,
+  border: 0x2f4d73,
+  cyan: 0x38f5ff,
+  magenta: 0xff4fd8,
+  lime: 0xbaff5c,
+  amber: 0xffb84d,
+  crimson: 0xff3864,
+  white: 0xf4faff,
+  muted: 0x9ab4d4,
 } as const;
 
 export function hex(color: number): string {
   return `#${color.toString(16).padStart(6, '0')}`;
+}
+
+export function rgba(color: number, alpha: number): string {
+  const r = (color >> 16) & 0xff;
+  const g = (color >> 8) & 0xff;
+  const b = color & 0xff;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 /**
@@ -24,25 +33,31 @@ export function hex(color: number): string {
  */
 export const THEMES: Record<ThemeName, Theme> = {
   meadow: {
-    sky: NEON.void,
-    hillFar: 0x101930,
-    hillNear: 0x111327,
-    cloud: 0x355679,
+    sky: 0x050816,
+    skyHorizon: 0x13284a,
+    hillFar: 0x0c1833,
+    hillNear: 0x091124,
+    cloud: 0x2a4e7c,
     accent: NEON.cyan,
+    secondary: NEON.magenta,
   },
   cave: {
-    sky: 0x080e16,
-    hillFar: 0x16252a,
-    hillNear: 0x0d1a22,
-    cloud: 0x426153,
+    sky: 0x040d14,
+    skyHorizon: 0x0f323b,
+    hillFar: 0x0b222b,
+    hillNear: 0x07171f,
+    cloud: 0x265f63,
     accent: NEON.lime,
+    secondary: NEON.cyan,
   },
   dusk: {
-    sky: 0x100818,
-    hillFar: 0x261632,
-    hillNear: 0x180f25,
-    cloud: 0x76517d,
+    sky: 0x0d0516,
+    skyHorizon: 0x38133d,
+    hillFar: 0x1f0d2c,
+    hillNear: 0x14081f,
+    cloud: 0x6f3175,
     accent: NEON.magenta,
+    secondary: NEON.amber,
   },
 };
 

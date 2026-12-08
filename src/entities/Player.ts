@@ -3,6 +3,7 @@ import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { NEON } from '@/config/theme';
 import { playSfx } from '@/core/sfx';
+import { TEX } from '@/core/textures';
 import { input } from '@/systems/InputManager';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
@@ -41,6 +42,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private invulnUntil = 0;
   private facing = 1;
   private dropPlatform?: Phaser.Physics.Arcade.StaticBody;
+  private trailTimer = 0;
+  private halo?: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -54,6 +57,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setOffset(spec.body.offsetX, spec.body.offsetY);
     this.body.setCollideWorldBounds(false);
     this.play(PLAYER_ANIM.idle);
+
+    if (scene.textures.exists(TEX.glow)) {
+      this.halo = scene.add
+        .image(x, y, TEX.glow)
+        .setDepth(DEPTH.player - 1)
+        .setTint(NEON.cyan)
+        .setScale(1.15)
+        .setAlpha(0.24);
+      this.once('destroy', () => this.halo?.destroy());
+    }
   }
 
   /** Facing direction: 1 = right, -1 = left. */
@@ -146,6 +159,28 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.play(PLAYER_ANIM.run, true);
     } else {
       this.play(PLAYER_ANIM.idle, true);
+    }
+
+    // --- halo & motion afterimage trail ----------------------------------
+    this.halo?.setPosition(this.x, this.y).setAlpha(this.dead ? 0 : 0.28);
+    this.trailTimer += delta;
+    if ((vx > 130 || !onGround) && this.trailTimer >= 65) {
+      this.trailTimer = 0;
+      const ghost = this.scene.add
+        .image(this.x, this.y, this.texture.key, this.frame.name)
+        .setFlipX(this.flipX)
+        .setDepth(DEPTH.player - 1)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(NEON.cyan)
+        .setAlpha(0.28);
+      this.scene.tweens.add({
+        targets: ghost,
+        alpha: 0,
+        scaleX: 0.9,
+        scaleY: 0.9,
+        duration: 180,
+        onComplete: () => ghost.destroy(),
+      });
     }
 
     // --- invulnerability blink -------------------------------------------

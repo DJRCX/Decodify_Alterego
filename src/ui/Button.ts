@@ -10,44 +10,54 @@ export interface ButtonOptions {
 }
 
 /**
- * A small labelled button used by the menus. Box + text in a container, with
- * hover/press feedback. Nothing fancy — easy to restyle.
+ * Chamfered sci-fi menu button with hover glow and subtle lift.
  */
 export class Button extends Phaser.GameObjects.Container {
-  private bg: Phaser.GameObjects.Rectangle;
+  private gfx: Phaser.GameObjects.Graphics;
   private labelText: Phaser.GameObjects.Text;
-  private normal: number;
-  private hover: number;
-  private border: number;
+  private btnWidth: number;
+  private btnHeight: number;
+  private primary: boolean;
+  private hovered = false;
+  private selected = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, label: string, options: ButtonOptions) {
     super(scene, x, y);
 
-    const width = options.width ?? 240;
-    const height = options.height ?? 46;
-    this.normal = options.primary ? NEON.raised : NEON.panel;
-    this.hover = options.primary ? 0x204760 : NEON.raised;
-    this.border = options.primary ? NEON.cyan : NEON.border;
+    this.btnWidth = options.width ?? 260;
+    this.btnHeight = options.height ?? 46;
+    this.primary = Boolean(options.primary);
 
-    this.bg = scene.add.rectangle(0, 0, width, height, this.normal, 1).setOrigin(0.5);
-    this.bg.setStrokeStyle(options.primary ? 2 : 1, this.border);
-
+    this.gfx = scene.add.graphics();
     this.labelText = scene.add
-      .text(0, 0, label, {
+      .text(0, 0, label.toUpperCase(), {
         fontFamily: GAME.MONO,
-        fontSize: '15px',
-        color: hex(NEON.white),
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: hex(this.primary ? NEON.white : NEON.muted),
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setLetterSpacing(1.5);
 
-    this.add([this.bg, this.labelText]);
-    this.setSize(width, height);
+    this.add([this.gfx, this.labelText]);
+    this.setSize(this.btnWidth, this.btnHeight);
     this.setInteractive({ useHandCursor: true });
+    this.redraw();
 
-    this.on('pointerover', () => this.bg.setFillStyle(this.hover));
-    this.on('pointerout', () => this.bg.setFillStyle(this.normal));
+    this.on('pointerover', () => {
+      this.hovered = true;
+      this.redraw();
+      scene.tweens.add({ targets: this, scale: 1.025, duration: 90, ease: 'Sine.easeOut' });
+    });
+    this.on('pointerout', () => {
+      this.hovered = false;
+      this.redraw();
+      scene.tweens.add({ targets: this, scale: 1, duration: 90, ease: 'Sine.easeOut' });
+    });
     this.on('pointerdown', () => {
-      this.bg.setFillStyle(this.normal);
+      this.hovered = false;
+      this.setScale(0.98);
+      this.redraw();
       options.onClick();
     });
 
@@ -55,7 +65,63 @@ export class Button extends Phaser.GameObjects.Container {
   }
 
   setSelected(selected: boolean): void {
-    this.bg.setFillStyle(selected ? this.hover : this.normal);
-    this.bg.setStrokeStyle(selected ? 2 : 1, selected ? NEON.cyan : this.border);
+    this.selected = selected;
+    this.redraw();
+  }
+
+  private redraw(): void {
+    const active = this.hovered || this.selected;
+    const hw = this.btnWidth / 2;
+    const hh = this.btnHeight / 2;
+    const cut = 10;
+
+    const fill = active
+      ? this.primary
+        ? 0x184366
+        : 0x1a2c4d
+      : this.primary
+        ? 0x102845
+        : NEON.panel;
+    const stroke = active || this.primary ? NEON.cyan : NEON.border;
+    const strokeWidth = active ? 2 : this.primary ? 1.8 : 1.2;
+
+    this.gfx.clear();
+    // Outer soft glow on hover/primary
+    if (active || this.primary) {
+      this.gfx.lineStyle(active ? 5 : 3, NEON.cyan, active ? 0.22 : 0.1);
+      this.traceChamfer(hw, hh, cut);
+      this.gfx.strokePath();
+    }
+
+    // Chamfered body
+    this.gfx.fillStyle(fill, 0.96);
+    this.traceChamfer(hw, hh, cut);
+    this.gfx.fillPath();
+
+    // Top specular highlight line
+    this.gfx.lineStyle(1, NEON.white, active ? 0.35 : 0.14);
+    this.gfx.lineBetween(-hw + cut + 4, -hh + 2, hw - 6, -hh + 2);
+
+    // Crisp border
+    this.gfx.lineStyle(strokeWidth, stroke, active ? 1 : 0.85);
+    this.traceChamfer(hw, hh, cut);
+    this.gfx.strokePath();
+
+    // Small glowing left accent bar
+    this.gfx.fillStyle(active || this.primary ? NEON.cyan : NEON.border, active ? 1 : 0.75);
+    this.gfx.fillRect(-hw + 6, -hh + 12, 3, this.btnHeight - 24);
+
+    this.labelText.setColor(hex(active || this.primary ? NEON.white : NEON.muted));
+  }
+
+  private traceChamfer(hw: number, hh: number, cut: number): void {
+    this.gfx.beginPath();
+    this.gfx.moveTo(-hw + cut, -hh);
+    this.gfx.lineTo(hw, -hh);
+    this.gfx.lineTo(hw, hh - cut);
+    this.gfx.lineTo(hw - cut, hh);
+    this.gfx.lineTo(-hw, hh);
+    this.gfx.lineTo(-hw, -hh + cut);
+    this.gfx.closePath();
   }
 }

@@ -14,14 +14,14 @@ import { SIGNAL_OBJECT, type GameEvents } from '@/types';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
- *
- * It listens to the event bus rather than reaching into GameScene. That keeps
- * the HUD replaceable: delete this file and the game still runs.
  */
 export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
+  private toastGroup!: Phaser.GameObjects.Container;
+  private toastBg!: Phaser.GameObjects.Rectangle;
+  private toastAccent!: Phaser.GameObjects.Rectangle;
   private toast!: Phaser.GameObjects.Text;
   private toastExpiry?: Phaser.Time.TimerEvent;
   private touch?: TouchControls;
@@ -43,119 +43,166 @@ export class HudScene extends Phaser.Scene {
     );
     addDisplayOverlay(this, DEPTH.hud - 2);
 
+    // Translucent glass top HUD bar with glowing cyan center accent
     this.add
-      .rectangle(0, 0, GAME.WIDTH, 54, NEON.void, 0.97)
+      .rectangle(0, 0, GAME.WIDTH, 50, NEON.void, 0.84)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
-    this.add.rectangle(GAME.WIDTH / 2, 54, GAME.WIDTH, 1, NEON.border).setDepth(DEPTH.hud);
-    this.add.rectangle(GAME.WIDTH / 2, 54, 184, 2, NEON.cyan).setDepth(DEPTH.hud);
-    for (const x of [118, GAME.WIDTH - 164, GAME.WIDTH - 53]) {
-      this.add.rectangle(x, 27, 1, 22, NEON.border).setDepth(DEPTH.hud);
-    }
+    this.add.rectangle(GAME.WIDTH / 2, 50, GAME.WIDTH, 1, NEON.border, 0.7).setDepth(DEPTH.hud);
+    this.add.rectangle(GAME.WIDTH / 2, 50, 220, 2, NEON.cyan, 0.95).setDepth(DEPTH.hud);
 
-    this.add.image(30, 27, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
-
-    this.coinsText = this.add
-      .text(48, 27, '', { fontFamily: GAME.MONO, fontSize: '18px', color: hex(NEON.lime) })
-      .setOrigin(0, 0.5)
-      .setDepth(DEPTH.hud);
-
-    this.scoreText = this.add
-      .text(136, 27, '', { fontFamily: GAME.MONO, fontSize: '14px', color: hex(NEON.muted) })
-      .setOrigin(0, 0.5)
-      .setDepth(DEPTH.hud);
-
-    const oracleStatus = this.add
-      .text(GAME.WIDTH - 175, 27, '', {
-        fontFamily: GAME.MONO,
-        fontSize: '11px',
-      })
-      .setOrigin(1, 0.5)
-      .setDepth(DEPTH.hud);
-    const showOracle = (online: boolean) =>
-      oracleStatus
-        .setText(online ? 'ORACLE: ONLINE' : 'ORACLE: OFFLINE')
-        .setColor(hex(online ? NEON.lime : NEON.muted));
-    showOracle(oracle.online);
-
+    // Left shard + score pill
     this.add
-      .text(GAME.WIDTH / 2, 27, `${this.levelId}  //  ${level?.name ?? ''}`, {
+      .rectangle(128, 25, 226, 30, NEON.panel, 0.85)
+      .setStrokeStyle(1, NEON.border, 0.65)
+      .setDepth(DEPTH.hud - 1);
+    this.add.image(34, 25, TEX.coin).setScale(0.92).setScrollFactor(0).setDepth(DEPTH.hud);
+    this.coinsText = this.add
+      .text(52, 25, '', {
         fontFamily: GAME.MONO,
         fontSize: '16px',
+        fontStyle: 'bold',
+        color: hex(NEON.lime),
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud);
+
+    this.add.rectangle(104, 25, 1, 16, NEON.border, 0.65).setDepth(DEPTH.hud);
+
+    this.scoreText = this.add
+      .text(118, 25, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: hex(NEON.white),
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud);
+
+    // Center level title
+    this.add
+      .text(GAME.WIDTH / 2, 25, `${this.levelId}  //  ${level?.name ?? ''}`, {
+        fontFamily: GAME.MONO,
+        fontSize: '15px',
+        fontStyle: 'bold',
         color: hex(NEON.white),
       })
       .setOrigin(0.5)
+      .setLetterSpacing(1)
       .setDepth(DEPTH.hud);
 
+    // Oracle online/offline status pill
+    const oracleDot = this.add.circle(GAME.WIDTH - 294, 25, 3.5, NEON.muted).setDepth(DEPTH.hud);
+    const oracleStatus = this.add
+      .text(GAME.WIDTH - 178, 25, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        fontStyle: 'bold',
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(DEPTH.hud);
+    const showOracle = (online: boolean) => {
+      oracleDot.setFillStyle(online ? NEON.lime : NEON.muted);
+      oracleStatus
+        .setText(online ? 'ORACLE: ONLINE' : 'ORACLE: OFFLINE')
+        .setColor(hex(online ? NEON.lime : NEON.muted));
+    };
+    showOracle(oracle.online);
+
+    // Right lives + pause pill
+    this.add
+      .rectangle(GAME.WIDTH - 90, 25, 152, 30, NEON.panel, 0.85)
+      .setStrokeStyle(1, NEON.border, 0.65)
+      .setDepth(DEPTH.hud - 1);
+
     this.livesText = this.add
-      .text(GAME.WIDTH - 65, 27, '', {
+      .text(GAME.WIDTH - 64, 25, '', {
         fontFamily: GAME.FONT,
-        fontSize: '20px',
+        fontSize: '19px',
         color: hex(NEON.magenta),
       })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
+    this.add.rectangle(GAME.WIDTH - 52, 25, 1, 16, NEON.border, 0.65).setDepth(DEPTH.hud);
+
     this.add
-      .text(GAME.WIDTH - 27, 27, '❚❚', {
+      .text(GAME.WIDTH - 32, 25, '❚❚', {
         fontFamily: GAME.MONO,
-        fontSize: '16px',
+        fontSize: '15px',
         color: hex(NEON.cyan),
-        padding: { x: 11, y: 8 },
+        padding: { x: 8, y: 6 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseGame());
 
+    // Sleek compact glass toast bar with glowing left cyan accent stripe
+    const toastY = hasSignal ? 102 : 66;
+    this.toastBg = this.add
+      .rectangle(0, 0, 580, 44, NEON.panel, 0.92)
+      .setStrokeStyle(1, NEON.border, 0.8);
+    this.toastAccent = this.add.rectangle(-288, 0, 4, 44, NEON.cyan, 1);
     this.toast = this.add
-      .text(GAME.WIDTH / 2, hasSignal ? 106 : 72, '', {
+      .text(0, 0, '', {
         fontFamily: GAME.MONO,
-        fontSize: '14px',
+        fontSize: '13px',
         color: hex(NEON.white),
-        backgroundColor: '#10182df4',
-        padding: { x: 14, y: 8 },
         align: 'center',
-        wordWrap: { width: 620 },
+        wordWrap: { width: 540 },
       })
-      .setOrigin(0.5, 0)
+      .setOrigin(0.5);
+    this.toastGroup = this.add
+      .container(GAME.WIDTH / 2, toastY, [this.toastBg, this.toastAccent, this.toast])
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
     this.refreshStats();
 
     if (hasSignal) {
+      const relayBg = this.add
+        .rectangle(GAME.WIDTH / 2, 70, 174, 24, NEON.panel, 0.9)
+        .setStrokeStyle(1, NEON.cyan, 0.75)
+        .setDepth(DEPTH.hud);
       const relay = this.add
-        .text(GAME.WIDTH / 2, 63, '', {
+        .text(GAME.WIDTH / 2, 70, '', {
           fontFamily: GAME.MONO,
-          fontSize: '13px',
+          fontSize: '12px',
           fontStyle: 'bold',
-          backgroundColor: hex(NEON.panel),
-          padding: { x: 10, y: 5 },
         })
-        .setOrigin(0.5, 0)
+        .setOrigin(0.5)
+        .setDepth(DEPTH.hud);
+
+      const echoBg = this.add
+        .rectangle(GAME.WIDTH - 92, 70, 138, 24, 0x26102c, 0.92)
+        .setStrokeStyle(1, NEON.crimson, 0.85)
         .setDepth(DEPTH.hud);
       const echo = this.add
-        .text(GAME.WIDTH - 28, 63, '', {
+        .text(GAME.WIDTH - 92, 70, '', {
           fontFamily: GAME.MONO,
-          fontSize: '13px',
+          fontSize: '12px',
           fontStyle: 'bold',
           color: hex(NEON.magenta),
-          backgroundColor: hex(NEON.panel),
-          padding: { x: 10, y: 5 },
         })
-        .setOrigin(1, 0)
+        .setOrigin(0.5)
         .setDepth(DEPTH.hud);
+
       const showSignal = ({ phase, echoSeconds }: GameEvents['signal:changed']) => {
+        relayBg.setVisible(Boolean(phase));
         relay.setVisible(Boolean(phase));
-        if (phase)
+        if (phase) {
+          relayBg.setStrokeStyle(1, RELAY_COLOR[phase], 0.85);
           relay
             .setText(`RELAY  //  ${phase.toUpperCase()} ${phase === 'blue' ? '+' : '/'}`)
             .setColor(hex(RELAY_COLOR[phase]));
-        echo.setVisible(echoSeconds !== undefined);
-        if (echoSeconds !== undefined)
+        }
+        const showEcho = echoSeconds !== undefined;
+        echoBg.setVisible(showEcho);
+        echo.setVisible(showEcho);
+        if (showEcho) {
           echo.setText(echoSeconds > 0 ? `ECHO IN  ${echoSeconds}s` : 'ECHO ACTIVE');
+        }
       };
       showSignal({
         phase: level?.objects?.some(
@@ -210,13 +257,19 @@ export class HudScene extends Phaser.Scene {
 
   private showToast(text: string): void {
     this.toastExpiry?.remove();
-    this.tweens.killTweensOf(this.toast);
-    this.toast.setText(text).setAlpha(0);
+    this.tweens.killTweensOf(this.toastGroup);
+    this.toast.setText(text);
+    this.toastGroup.setAlpha(0);
     if (!text) return;
 
-    this.tweens.add({ targets: this.toast, alpha: 1, duration: 180 });
+    const w = Math.min(620, Math.max(240, this.toast.width + 40));
+    const h = Math.max(36, this.toast.height + 18);
+    this.toastBg.setSize(w, h);
+    this.toastAccent.setPosition(-w / 2 + 2, 0).setSize(4, h);
+
+    this.tweens.add({ targets: this.toastGroup, alpha: 1, duration: 180 });
     this.toastExpiry = this.time.delayedCall(4400, () => {
-      this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
+      this.tweens.add({ targets: this.toastGroup, alpha: 0, duration: 400 });
     });
   }
 

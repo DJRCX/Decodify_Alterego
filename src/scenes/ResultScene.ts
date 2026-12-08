@@ -29,10 +29,14 @@ export class ResultScene extends Phaser.Scene {
     addDisplayOverlay(this, -3);
 
     this.add
-      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, 624, 472, NEON.panel, 0.97)
-      .setStrokeStyle(1, NEON.border)
+      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, 630, 478, accent, 0)
+      .setStrokeStyle(4, accent, 0.18)
       .setDepth(-2);
-    this.add.rectangle(GAME.WIDTH / 2, 34, 624, 2, accent).setDepth(-1);
+    this.add
+      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, 624, 472, NEON.panel, 0.95)
+      .setStrokeStyle(1.5, NEON.border)
+      .setDepth(-2);
+    this.add.rectangle(GAME.WIDTH / 2, 34, 624, 3, accent).setDepth(-1);
     this.add
       .text(GAME.WIDTH / 2, 69, 'DECODIFY  //  TRANSMISSION REPORT', {
         fontFamily: GAME.MONO,
