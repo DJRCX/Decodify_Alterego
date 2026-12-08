@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { hex, NEON, resolveTheme } from '@/config/theme';
+import { addDisplayOverlay, createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
+import { playSfx } from '@/core/sfx';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
@@ -21,20 +24,30 @@ export class ResultScene extends Phaser.Scene {
     const level = getLevel(data.levelId);
     const next = nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
+    const accent = complete ? NEON.lime : NEON.magenta;
+    createBackground(this, resolveTheme(complete ? 'cave' : 'dusk'), GAME.WIDTH);
+    addDisplayOverlay(this, -3);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
-      .setOrigin(0)
-      .setDepth(DEPTH.background);
+      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, 624, 472, NEON.panel, 0.97)
+      .setStrokeStyle(1, NEON.border)
+      .setDepth(-2);
+    this.add.rectangle(GAME.WIDTH / 2, 34, 624, 2, accent).setDepth(-1);
+    this.add
+      .text(GAME.WIDTH / 2, 69, 'DECODIFY  //  TRANSMISSION REPORT', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: hex(NEON.muted),
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
 
     this.add
       .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
         fontFamily: GAME.FONT,
         fontSize: '54px',
         fontStyle: 'bold',
-        color: complete ? '#b7f0c8' : '#ffb4b4',
-        stroke: '#0b1220',
-        strokeThickness: 8,
+        color: hex(accent),
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
@@ -43,7 +56,7 @@ export class ResultScene extends Phaser.Scene {
       .text(GAME.WIDTH / 2, 172, level?.name ?? data.levelId, {
         fontFamily: GAME.FONT,
         fontSize: '20px',
-        color: '#eaf3ff',
+        color: hex(NEON.white),
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
@@ -57,10 +70,13 @@ export class ResultScene extends Phaser.Scene {
       : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
 
     this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+      .rectangle(GAME.WIDTH / 2, 265, 352, 148, NEON.void, 0.86)
+      .setStrokeStyle(1, NEON.border);
+    this.add
+      .text(GAME.WIDTH / 2, 216, lines.join('\n'), {
         fontFamily: GAME.MONO,
         fontSize: '17px',
-        color: '#dbe7ff',
+        color: hex(NEON.white),
         align: 'center',
         lineSpacing: 8,
       })
@@ -76,7 +92,7 @@ export class ResultScene extends Phaser.Scene {
           {
             fontFamily: GAME.MONO,
             fontSize: '13px',
-            color: '#9fb4cc',
+            color: hex(NEON.muted),
           },
         )
         .setOrigin(0.5)
@@ -91,10 +107,12 @@ export class ResultScene extends Phaser.Scene {
       new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
     } else {
       new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
-        primary: !complete,
+        primary: true,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+      new Button(this, GAME.WIDTH / 2, 452, complete ? 'Retry this level' : 'Level select', {
+        onClick: () => (complete ? this.retry() : this.toSelect()),
+      });
     }
 
     this.add
@@ -104,7 +122,7 @@ export class ResultScene extends Phaser.Scene {
         complete && next
           ? 'ENTER  next      R  retry      ESC  level select'
           : 'ENTER / ESC  level select      R  retry',
-        { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
+        { fontFamily: GAME.MONO, fontSize: '12px', color: hex(NEON.muted) },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
@@ -118,16 +136,18 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private startNext(levelId: string): void {
-    gameState.startLevel(levelId);
+    playSfx('menu');
     this.scene.start(SCENES.GAME, { levelId });
   }
 
   private retry(): void {
+    playSfx('menu');
     gameState.startRun(this.result.levelId);
     this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
   }
 
   private toSelect(): void {
+    playSfx('menu');
     bus.emit('toast', { text: '' });
     gameState.reset();
     this.scene.start(SCENES.LEVEL_SELECT);

@@ -25,7 +25,7 @@ export class TuningPanel {
   private index = 0;
   private open = false;
 
-  constructor(private scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, private keyboard = scene.input.keyboard) {
     const width = 460;
     const height = 410;
     const x = GAME.WIDTH - width / 2 - 16;
@@ -48,7 +48,7 @@ export class TuningPanel {
       .setDepth(DEPTH.overlay)
       .setVisible(false);
 
-    scene.input.keyboard?.on('keydown', this.onKey);
+    this.keyboard?.on('keydown', this.onKey);
     this.refresh();
   }
 
@@ -64,7 +64,7 @@ export class TuningPanel {
   }
 
   destroy(): void {
-    this.scene.input.keyboard?.off('keydown', this.onKey);
+    this.keyboard?.off('keydown', this.onKey);
     this.container.destroy();
   }
 

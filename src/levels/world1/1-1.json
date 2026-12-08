@@ -35,6 +35,16 @@
   ],
   "objects": [
     {
+      "type": "npc.keeper",
+      "x": 3.5,
+      "y": 14,
+      "name": "Keeper",
+      "lines": [
+        "You're awake. The network went dark, but the beacon still has a pulse.",
+        "Collect the charge cells. A clean landing on a sentry will knock it offline."
+      ]
+    },
+    {
       "type": "coin",
       "x": 4,
       "y": 14

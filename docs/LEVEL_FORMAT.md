@@ -139,6 +139,18 @@ passed through untouched — that is how each type gets its own options.
 | `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
 | `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
 
+### Signal Lost objects
+
+| Type | Extra fields | Behaviour |
+| --- | --- | --- |
+| `switch.relay` | — | Touch or jump into it to toggle the shared blue/red phase. Each level starts blue. |
+| `platform.relay` | `phase` (`"blue"` or `"red"`), optional `width` | Solid only in its matching phase. Blue bridges have crosses; red bridges have stripes. |
+| `platform.glitch` | Optional `width`, `period`, `offset` | Solid for 58% of the cycle, warns in lime for 16%, then turns off for 26%. Timing is in ms (default period 3600, offset 0); positive offsets start later in the cycle. |
+| `enemy.echo` | — | Add once to enable a three-second countdown and a damaging replay of the player's trail. Its visible start is the player's recorded start, not its JSON position. |
+
+Platform widths are centred around `x` and measured in tiles (default 1). With
+32 px tiles, set `y` to the corresponding floor row minus `0.25` to align the top of a signal platform with the floor.
+
 Example with options:
 
 ```json

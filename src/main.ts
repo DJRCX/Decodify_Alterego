@@ -11,6 +11,8 @@ import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
 
+const { SPACE, LEFT, RIGHT, UP, DOWN } = Phaser.Input.Keyboard.KeyCodes;
+
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game',
@@ -22,6 +24,9 @@ const config: Phaser.Types.Core.GameConfig = {
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
+  },
+  input: {
+    keyboard: { capture: [SPACE, LEFT, RIGHT, UP, DOWN] },
   },
   physics: {
     default: 'arcade',

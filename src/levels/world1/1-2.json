@@ -40,9 +40,9 @@
       "y": 14,
       "name": "Keeper",
       "lines": [
-        "Welcome to the workshop!",
-        "Open src/content/index.ts to add your own rules.",
-        "The spring over there is very proud of itself."
+        "This is the old maintenance line. It still moves, even after the blackout.",
+        "Those magenta rails let you drop through. Tap Down when you need the lower route.",
+        "The lime launch pad is still charged. It can carry you over the break."
       ]
     },
     {

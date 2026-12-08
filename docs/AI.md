@@ -25,13 +25,13 @@ This guide is optional. The base game never imports an AI module and never makes
 | File                         | What it does                                                          |
 | ---------------------------- | --------------------------------------------------------------------- |
 | `src/ai/client.ts`           | `ask`, `askJson`, `askLines` for any OpenAI-compatible `/v1` endpoint |
-| `.env.example`               | The three variables you copy into `.env.local`                        |
+| `.env.example`               | Public Oracle settings and server-only gateway credentials            |
 | `vite.config.ts`             | `/llm` dev proxy → `FREELLMAPI_URL` (default `http://localhost:3001`) |
 | `src/levels/worlds.ts`       | `registerLevel(level)` + `getLevel(id)` for runtime levels            |
 | `src/entities/Npc.ts`        | `setLines(lines)` to replace dialogue after creation                  |
 | `src/utils/validateLevel.ts` | `validateLevel()` / `assertValidLevel()` for generated maps           |
 
-Nothing is wired in. You choose the feature.
+Signal Lost uses this client for the optional Oracle: start with the [README setup](../README.md#enable-the-oracle-with-groq).
 
 ---
 
@@ -54,15 +54,16 @@ cp .env.example .env.local
 ```
 
 ```dotenv
+VITE_AI_ENABLED=true
 VITE_AI_BASE_URL=/llm/v1
-VITE_AI_API_KEY=your-unified-key
 VITE_AI_MODEL=auto
 FREELLMAPI_URL=http://localhost:3001
+FREELLMAPI_KEY=your-unified-key
 ```
 
 ### Option B: Any OpenAI-compatible `/v1` endpoint
 
-Point `FREELLMAPI_URL` at the provider's base URL (e.g., `https://api.groq.com/openai` or `https://generativelanguage.googleapis.com/v1beta/openai` with `VITE_AI_BASE_URL=/llm`), and set `VITE_AI_API_KEY` and `VITE_AI_MODEL` in `.env.local`. Never commit `.env.local`.
+Point `FREELLMAPI_URL` at the provider's base URL (e.g., `https://api.groq.com/openai` or `https://generativelanguage.googleapis.com/v1beta/openai` with `VITE_AI_BASE_URL=/llm`), and set the server-only `FREELLMAPI_KEY` and public `VITE_AI_MODEL` in `.env.local`. Enable the Oracle with `VITE_AI_ENABLED=true`. Never commit `.env.local`.
 
 Start the game:
 
@@ -289,8 +290,9 @@ The Vite proxy only exists in `npm run dev`. A production build is static, so:
 - **Never:** commit `.env.local`, or put a provider key in `import.meta.env`
   with a `VITE_` prefix. Anything `VITE_`-prefixed is public.
 
-`VITE_AI_BASE_URL` is public by design (it is a URL). `VITE_AI_API_KEY` is only
-acceptable for a throwaway local key on a machine you control.
+`VITE_AI_BASE_URL` is public by design (it is a URL). The development proxy
+reads `FREELLMAPI_KEY` server-side and adds the authorization header upstream.
+Keep the dev server local; use an authenticated, rate-limited proxy for a public deployment.
 
 ---
 
@@ -314,7 +316,7 @@ acceptable for a throwaway local key on a machine you control.
 | -------------------------------- | ------------------------------------------ | ------------------------------------------------------------ |
 | `fetch('/llm/v1/models')` is 404 | gateway not on `:3001`, or wrong base path | set `FREELLMAPI_URL`; confirm `/v1` is the API root          |
 | Browser CORS error               | calling the gateway URL directly           | use `/llm/v1` through the dev proxy                          |
-| `401` / `403`                    | missing or wrong unified key               | set `VITE_AI_API_KEY` in `.env.local`, restart `npm run dev` |
+| `401` / `403`                    | missing or wrong gateway key               | set `FREELLMAPI_KEY` in `.env.local`, restart `npm run dev` |
 | Always `null`                    | gateway down, timeout, or model error      | check the gateway logs; call `/v1/models` first              |
 | Level starts then crashes        | invalid LevelDef slipped past validation   | call `validateLevel` in the `askJson` guard                  |
 | Dialogue never changes           | request finished after scene restart       | guard with `npc.active`; keep authored fallback lines        |

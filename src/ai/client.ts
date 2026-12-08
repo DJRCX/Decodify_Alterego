@@ -1,10 +1,8 @@
 /**
  * Optional reference client for FreeLLMAPI or any OpenAI-compatible `/v1` gateway.
  *
- * The default target is FreeLLMAPI (https://freellmapi.co) at
- * `http://localhost:3001/v1`, or any OpenAI-compatible endpoint set via
- * `.env.local`. Nothing imports this module by default, so the starter stays
- * fully offline unless you wire it in.
+ * The default target is the same-origin `/llm/v1` route. Provider credentials
+ * belong on that server, never in the browser.
  *
  * Rules for the optional AI track (see docs/AI.md):
  *   1. read the endpoint and key from env, never hardcode them;
@@ -18,14 +16,15 @@ const REQUEST_TIMEOUT_MS = 25_000;
 
 export interface AiConfig {
   baseUrl: string;
-  apiKey: string;
   model: string;
+  reasoningEffort?: 'low';
 }
 
 export interface AskOptions {
   /** Extra system instructions prepended to the prompt. */
   system?: string;
   temperature?: number;
+  maxTokens?: number;
 }
 
 interface ChatMessage {
@@ -37,17 +36,16 @@ interface ChatCompletion {
   choices?: Array<{ message?: { content?: string } }>;
 }
 
-function env(key: string): string | undefined {
-  const value: unknown = import.meta.env?.[key];
-  return typeof value === 'string' && value.length > 0 ? value : undefined;
-}
-
 export function aiConfig(): AiConfig {
   return {
-    baseUrl: env('VITE_AI_BASE_URL') ?? DEFAULT_BASE_URL,
-    apiKey: env('VITE_AI_API_KEY') ?? '',
-    model: env('VITE_AI_MODEL') ?? DEFAULT_MODEL,
+    baseUrl: import.meta.env?.VITE_AI_BASE_URL || DEFAULT_BASE_URL,
+    model: import.meta.env?.VITE_AI_MODEL || DEFAULT_MODEL,
+    reasoningEffort: import.meta.env?.VITE_AI_REASONING_EFFORT === 'low' ? 'low' : undefined,
   };
+}
+
+export function oracleEnabled(): boolean {
+  return import.meta.env?.VITE_AI_ENABLED === 'true';
 }
 
 /**
@@ -55,7 +53,7 @@ export function aiConfig(): AiConfig {
  * CORS, timeout, bad status, empty reply) so callers can fall back silently.
  */
 export async function ask(prompt: string, options: AskOptions = {}): Promise<string | null> {
-  const { baseUrl, apiKey, model } = aiConfig();
+  const { baseUrl, model, reasoningEffort } = aiConfig();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -68,12 +66,13 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
       },
       body: JSON.stringify({
         model,
         messages,
         temperature: options.temperature ?? 0.7,
+        ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
       }),
       signal: controller.signal,
     });

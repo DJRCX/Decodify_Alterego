@@ -1,9 +1,13 @@
 import { registerEntity } from '@/core/Registry';
 import { Coin } from '@/entities/Coin';
+import { EchoGlitch } from '@/entities/EchoGlitch';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { GlitchBlock, RelayBridge } from '@/entities/SignalPlatform';
+import { SignalRelay } from '@/entities/SignalRelay';
 import { Walker } from '@/entities/enemies/Walker';
+import { GLITCH_DEFAULT_PERIOD, SIGNAL_OBJECT } from '@/types';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -46,6 +50,45 @@ registerEntity('npc.keeper', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+
+registerEntity(SIGNAL_OBJECT.relay, (scene, spec) => {
+  const relay = new SignalRelay(scene, spec.x, spec.y);
+  scene.relays.push(relay);
+  return relay;
+});
+
+registerEntity(SIGNAL_OBJECT.bridge, (scene, spec) => {
+  const bridge = new RelayBridge(
+    scene,
+    spec.x,
+    spec.y,
+    Number(spec.width ?? 1) * scene.level.tileSize,
+    16,
+    spec.phase === 'red' ? 'red' : 'blue',
+  );
+  scene.relayBridges.push(bridge);
+  return bridge;
+});
+
+registerEntity(SIGNAL_OBJECT.glitch, (scene, spec) => {
+  const block = new GlitchBlock(
+    scene,
+    spec.x,
+    spec.y,
+    Number(spec.width ?? 1) * scene.level.tileSize,
+    16,
+    Number(spec.period ?? GLITCH_DEFAULT_PERIOD),
+    Number(spec.offset ?? 0),
+  );
+  scene.glitchBlocks.push(block);
+  return block;
+});
+
+registerEntity(SIGNAL_OBJECT.echo, (scene, spec) => {
+  const echo = new EchoGlitch(scene, spec.x, spec.y);
+  scene.echo = echo;
+  return echo;
+});
 
 // TODO(workshop): register your NPC here (challenge 1).
 // TODO(workshop): register your enemy here (challenge 2).
