@@ -1,5 +1,21 @@
 import type { Theme, ThemeName } from '@/types';
 
+export const NEON = {
+  void: 0x070917,
+  panel: 0x10182d,
+  raised: 0x192844,
+  border: 0x42617e,
+  cyan: 0x51f7ff,
+  magenta: 0xff71d9,
+  lime: 0xcaff74,
+  white: 0xf1f9ff,
+  muted: 0xb4c8df,
+} as const;
+
+export function hex(color: number): string {
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
 /**
  * Visual themes. A level picks one with `"theme": "cave"`.
  *
@@ -7,27 +23,26 @@ import type { Theme, ThemeName } from '@/types';
  * Add a theme here and it is instantly usable in any level JSON.
  */
 export const THEMES: Record<ThemeName, Theme> = {
-  // TODO(workshop): add your own theme here (challenge 7).
   meadow: {
-    sky: 0x7dc4e8,
-    hillFar: 0x9fd39a,
-    hillNear: 0x6fb56a,
-    cloud: 0xf6fbff,
-    accent: 0x3f8f4a,
+    sky: NEON.void,
+    hillFar: 0x101930,
+    hillNear: 0x111327,
+    cloud: 0x355679,
+    accent: NEON.cyan,
   },
   cave: {
-    sky: 0x191a2b,
-    hillFar: 0x2b2d46,
-    hillNear: 0x3a3d5c,
-    cloud: 0x4b4e73,
-    accent: 0x8f7bd8,
+    sky: 0x080e16,
+    hillFar: 0x16252a,
+    hillNear: 0x0d1a22,
+    cloud: 0x426153,
+    accent: NEON.lime,
   },
   dusk: {
-    sky: 0x3b2b57,
-    hillFar: 0x5b3f74,
-    hillNear: 0x7c4f7e,
-    cloud: 0xf0b8a8,
-    accent: 0xe38f5c,
+    sky: 0x100818,
+    hillFar: 0x261632,
+    hillNear: 0x180f25,
+    cloud: 0x76517d,
+    accent: NEON.magenta,
   },
 };
 

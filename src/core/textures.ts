@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { seededRandom } from '@/utils/math';
+import { GAME } from '@/config/game';
+import { hex, NEON } from '@/config/theme';
 
 /**
  * All art in the starter is **generated at runtime** with the canvas API.
@@ -26,6 +27,7 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  display: 'signal-display',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -67,369 +69,301 @@ function circle(ctx: Ctx, x: number, y: number, r: number): void {
   ctx.closePath();
 }
 
-/* ------------------------------------------------------------------ tiles */
+function glow(ctx: Ctx, color: number, blur = 5): void {
+  ctx.shadowColor = hex(color);
+  ctx.shadowBlur = blur;
+}
+
+function path(ctx: Ctx, points: readonly (readonly [number, number])[], closed = false): void {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  if (closed) ctx.closePath();
+}
 
 function drawDirt(ctx: Ctx): void {
-  ctx.fillStyle = '#7a5230';
+  ctx.fillStyle = '#121a2f';
   ctx.fillRect(0, 0, 32, 32);
-
-  // subtle banding so large ground masses do not look flat
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.10)';
-  ctx.fillRect(0, 22, 32, 10);
-
-  const rand = seededRandom(7);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-  for (let i = 0; i < 9; i++) {
-    ctx.fillRect(Math.floor(rand() * 28), 10 + Math.floor(rand() * 20), 3, 2);
-  }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-  for (let i = 0; i < 5; i++) {
-    ctx.fillRect(Math.floor(rand() * 28), 4 + Math.floor(rand() * 16), 2, 2);
-  }
-
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#263653';
   ctx.strokeRect(0.5, 0.5, 31, 31);
+  ctx.strokeStyle = '#334969';
+  path(ctx, [
+    [2, 21],
+    [11, 21],
+    [17, 15],
+    [29, 15],
+  ]);
+  ctx.stroke();
+  ctx.fillStyle = '#567791';
+  ctx.fillRect(5, 6, 2, 2);
+  ctx.fillRect(27, 24, 2, 2);
 }
 
 function drawGrassTop(ctx: Ctx): void {
   drawDirt(ctx);
-
-  ctx.fillStyle = '#4fae56';
-  ctx.fillRect(0, 0, 32, 9);
-  ctx.fillStyle = '#6fd272';
-  ctx.fillRect(0, 0, 32, 4);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
-  ctx.fillRect(0, 9, 32, 2);
-
-  // little blades poking down into the dirt
-  ctx.fillStyle = '#4fae56';
-  for (let i = 0; i < 4; i++) {
-    const x = 3 + i * 8;
-    ctx.fillRect(x, 9, 3, 3);
-    ctx.fillRect(x + 1, 12, 1, 2);
-  }
+  const edge = ctx.createLinearGradient(0, 0, 0, 15);
+  edge.addColorStop(0, '#3a8492');
+  edge.addColorStop(1, '#121a2f00');
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, 32, 15);
+  ctx.fillStyle = hex(NEON.cyan);
+  ctx.fillRect(0, 0, 32, 2);
+  ctx.fillStyle = '#e6ffff';
+  ctx.fillRect(2, 0, 6, 1);
+  ctx.fillRect(18, 0, 10, 1);
 }
 
 function drawOneway(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = '#c98a4b';
-  ctx.fillRect(0, 6, 32, 8);
-  ctx.fillStyle = '#e8ab63';
-  ctx.fillRect(0, 6, 32, 3);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-  ctx.fillRect(0, 12, 32, 2);
-  // a hint of support so the platform reads as solid
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-  ctx.fillRect(6, 14, 3, 4);
-  ctx.fillRect(23, 14, 3, 4);
+  ctx.fillStyle = '#442749';
+  ctx.fillRect(0, 1, 32, 7);
+  ctx.fillStyle = '#7e456e';
+  ctx.fillRect(0, 2, 32, 2);
+  ctx.fillStyle = hex(NEON.magenta);
+  ctx.fillRect(0, 0, 32, 1);
+  ctx.fillRect(2, 7, 5, 2);
+  ctx.fillRect(18, 7, 5, 2);
 }
 
 function drawSpike(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = '#3d4450';
-  ctx.fillRect(2, 26, 28, 5);
-  ctx.fillStyle = '#c9d1d9';
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-  ctx.lineWidth = 1;
+  ctx.fillStyle = '#521d50';
+  ctx.fillRect(2, 27, 28, 4);
+  ctx.save();
+  glow(ctx, NEON.magenta);
+  ctx.strokeStyle = hex(NEON.magenta);
+  ctx.fillStyle = '#35152e';
   for (let i = 0; i < 4; i++) {
     const x = 2 + i * 7;
-    ctx.beginPath();
-    ctx.moveTo(x, 26);
-    ctx.lineTo(x + 3.5, 12);
-    ctx.lineTo(x + 7, 26);
-    ctx.closePath();
+    path(
+      ctx,
+      [
+        [x, 27],
+        [x + 3.5, 13],
+        [x + 7, 27],
+      ],
+      true,
+    );
     ctx.fill();
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  for (let i = 0; i < 4; i++) {
-    const x = 2 + i * 7;
-    ctx.fillRect(x + 3, 16, 1, 8);
-  }
+  ctx.restore();
 }
 
 function drawSpring(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 32);
-  // base
-  ctx.fillStyle = '#4b5563';
-  ctx.fillRect(3, 27, 26, 5);
-  // coil
-  ctx.strokeStyle = '#f59e0b';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(9, 26);
-  ctx.lineTo(23, 23);
-  ctx.lineTo(9, 20);
-  ctx.lineTo(23, 17);
+  ctx.fillStyle = '#293047';
+  ctx.fillRect(3, 26, 26, 5);
+  ctx.save();
+  glow(ctx, NEON.lime);
+  ctx.strokeStyle = hex(NEON.lime);
+  ctx.lineWidth = 2;
+  path(ctx, [
+    [9, 26],
+    [23, 23],
+    [9, 20],
+    [23, 17],
+    [9, 13],
+  ]);
   ctx.stroke();
-  // top plate
-  ctx.fillStyle = '#ef476f';
-  rounded(ctx, 4, 11, 24, 7, 3);
-  ctx.fill();
-  ctx.fillStyle = '#ff7a99';
-  ctx.fillRect(6, 11, 20, 3);
+  ctx.fillStyle = hex(NEON.lime);
+  ctx.fillRect(4, 10, 24, 3);
+  ctx.restore();
 }
 
 function drawPlatform(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 96, 24);
-  ctx.fillStyle = '#b07a3c';
-  rounded(ctx, 0, 2, 96, 18, 5);
+  ctx.fillStyle = '#1b2b40';
+  rounded(ctx, 1, 3, 94, 18, 5);
   ctx.fill();
-  ctx.fillStyle = '#d79a55';
-  ctx.fillRect(2, 3, 92, 5);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-  ctx.fillRect(2, 17, 92, 3);
-  ctx.fillStyle = '#5d3d1c';
-  [10, 48, 86].forEach((x) => {
-    circle(ctx, x, 11, 2);
-    ctx.fill();
-  });
+  ctx.strokeStyle = '#4a7190';
+  ctx.stroke();
+  ctx.save();
+  glow(ctx, NEON.cyan);
+  ctx.fillStyle = hex(NEON.cyan);
+  ctx.fillRect(5, 3, 86, 2);
+  for (let x = 13; x < 90; x += 14) ctx.fillRect(x, 13, 5, 2);
+  ctx.restore();
 }
 
-/* ------------------------------------------------------------------- items */
-
 function drawCoin(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 24, 24);
-  circle(ctx, 12, 12, 10);
-  ctx.fillStyle = '#c98a12';
-  ctx.fill();
-  circle(ctx, 12, 12, 8);
-  ctx.fillStyle = '#ffd166';
-  ctx.fill();
-  circle(ctx, 12, 12, 5);
-  ctx.fillStyle = '#f2b632';
-  ctx.fill();
-  ctx.fillStyle = '#fff3c4';
-  ctx.beginPath();
-  ctx.arc(9, 8, 3, Math.PI * 0.9, Math.PI * 1.7);
-  ctx.strokeStyle = '#fff3c4';
+  ctx.save();
+  glow(ctx, NEON.lime, 6);
+  ctx.strokeStyle = hex(NEON.lime);
   ctx.lineWidth = 2;
+  ctx.fillStyle = '#30372b';
+  path(
+    ctx,
+    [
+      [12, 2],
+      [21, 8],
+      [21, 16],
+      [12, 22],
+      [3, 16],
+      [3, 8],
+    ],
+    true,
+  );
+  ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#b8790a';
-  ctx.fillRect(11, 7, 2, 10);
+  ctx.fillStyle = '#edffd7';
+  path(
+    ctx,
+    [
+      [13, 5],
+      [8, 13],
+      [12, 13],
+      [11, 19],
+      [17, 10],
+      [13, 10],
+    ],
+    true,
+  );
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawGoal(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 96);
-  // pole
-  ctx.fillStyle = '#b9c2cc';
-  ctx.fillRect(13, 6, 6, 90);
-  ctx.fillStyle = '#e8eef4';
-  ctx.fillRect(13, 6, 2, 90);
-  // ball on top
-  circle(ctx, 16, 6, 4);
-  ctx.fillStyle = '#ffd166';
-  ctx.fill();
-  // flag
-  ctx.fillStyle = '#ef476f';
-  ctx.beginPath();
-  ctx.moveTo(19, 10);
-  ctx.lineTo(31, 18);
-  ctx.lineTo(19, 26);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#ff8ba5';
-  ctx.beginPath();
-  ctx.moveTo(19, 10);
-  ctx.lineTo(26, 14);
-  ctx.lineTo(19, 18);
-  ctx.closePath();
-  ctx.fill();
+  const column = ctx.createLinearGradient(0, 0, 32, 0);
+  column.addColorStop(0, '#51f7ff00');
+  column.addColorStop(0.5, '#51f7ff77');
+  column.addColorStop(1, '#51f7ff00');
+  ctx.fillStyle = column;
+  ctx.fillRect(2, 22, 28, 65);
+  ctx.save();
+  glow(ctx, NEON.cyan, 7);
+  ctx.strokeStyle = hex(NEON.cyan);
+  ctx.lineWidth = 1.5;
+  for (const [y, r] of [
+    [17, 11],
+    [17, 6],
+    [82, 10],
+  ] as const) {
+    circle(ctx, 16, y, r);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#ebffff';
+  ctx.fillRect(15, 9, 2, 79);
+  ctx.fillStyle = hex(NEON.cyan);
+  ctx.fillRect(3, 89, 26, 2);
+  ctx.restore();
+  ctx.fillStyle = '#263e55';
+  ctx.fillRect(3, 91, 26, 5);
 }
 
 function drawNpc(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 32);
-  // antenna
-  ctx.strokeStyle = '#9fb4cc';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(16, 7);
-  ctx.lineTo(16, 3);
+  ctx.save();
+  glow(ctx, NEON.lime);
+  ctx.strokeStyle = hex(NEON.lime);
+  ctx.fillStyle = '#26353b';
+  rounded(ctx, 4, 9, 24, 19, 4);
+  ctx.fill();
   ctx.stroke();
-  circle(ctx, 16, 3, 2);
-  ctx.fillStyle = '#ffd166';
-  ctx.fill();
-  // body
-  ctx.fillStyle = '#5aa9f2';
-  rounded(ctx, 7, 7, 18, 20, 7);
-  ctx.fill();
-  ctx.fillStyle = '#8ac6ff';
-  rounded(ctx, 9, 8, 14, 8, 5);
-  ctx.fill();
-  // visor
-  ctx.fillStyle = '#122030';
-  rounded(ctx, 9, 14, 14, 7, 3);
-  ctx.fill();
-  ctx.fillStyle = '#7ef2d0';
-  circle(ctx, 13, 17, 1.6);
-  ctx.fill();
-  circle(ctx, 19, 17, 1.6);
-  ctx.fill();
-  // feet
-  ctx.fillStyle = '#2f5f8f';
-  rounded(ctx, 8, 26, 6, 4, 2);
-  ctx.fill();
-  rounded(ctx, 18, 26, 6, 4, 2);
-  ctx.fill();
+  path(ctx, [
+    [16, 9],
+    [16, 4],
+    [20, 4],
+  ]);
+  ctx.stroke();
+  ctx.fillStyle = hex(NEON.lime);
+  ctx.fillRect(9, 15, 4, 4);
+  ctx.fillRect(19, 15, 4, 4);
+  ctx.fillRect(12, 22, 8, 1);
+  ctx.restore();
 }
 
 function drawWalker(ctx: Ctx): void {
-  // two 32×32 frames side by side
-  ctx.clearRect(0, 0, 64, 32);
-  const frame = (ox: number, squash: number, footShift: number) => {
-    const h = 18 + squash;
-    const top = 30 - h;
-    ctx.fillStyle = '#8f5cf7';
-    rounded(ctx, ox + 6, top, 20, h, 8);
+  for (let index = 0; index < 2; index++) {
+    ctx.save();
+    ctx.translate(index * 32, 0);
+    glow(ctx, NEON.magenta);
+    ctx.fillStyle = '#3a2448';
+    ctx.strokeStyle = hex(NEON.magenta);
+    path(
+      ctx,
+      [
+        [2, 12],
+        [8, 6],
+        [25, 6],
+        [30, 12],
+        [26, 23],
+        [6, 23],
+      ],
+      true,
+    );
     ctx.fill();
-    ctx.fillStyle = '#b58bff';
-    rounded(ctx, ox + 8, top + 2, 16, 7, 5);
-    ctx.fill();
-
-    // eyes
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 12, top + 8, 3);
-    ctx.fill();
-    circle(ctx, ox + 20, top + 8, 3);
-    ctx.fill();
-    ctx.fillStyle = '#241a12';
-    circle(ctx, ox + 12.8, top + 8.4, 1.4);
-    ctx.fill();
-    circle(ctx, ox + 20.8, top + 8.4, 1.4);
-    ctx.fill();
-
-    // feet
-    ctx.fillStyle = '#4a2f99';
-    rounded(ctx, ox + 7 + footShift, 27, 7, 4, 2);
-    ctx.fill();
-    rounded(ctx, ox + 18 - footShift, 27, 7, 4, 2);
-    ctx.fill();
-  };
-  frame(0, 0, 1);
-  frame(32, 2, -1);
+    ctx.stroke();
+    ctx.fillStyle = hex(NEON.magenta);
+    ctx.fillRect(6, 13, 16, 2);
+    path(ctx, [
+      [8, 23],
+      [7 + index * 5, 29],
+      [3 + index * 5, 29],
+    ]);
+    ctx.stroke();
+    path(ctx, [
+      [22, 23],
+      [25 - index * 5, 29],
+      [29 - index * 5, 29],
+    ]);
+    ctx.stroke();
+    ctx.fillStyle = hex(NEON.white);
+    ctx.fillRect(8, 12, 3, 4);
+    ctx.restore();
+  }
 }
 
 function drawHero(ctx: Ctx): void {
-  const ink = '#241a12';
-  const body = '#f7a83c';
-  const bodyDark = '#d9842a';
-  const scarf = '#ef476f';
-  const shoe = '#2c2f3a';
-
-  const drawFrame = (index: number) => {
-    const ox = index * HERO_FRAME_SIZE;
+  for (let index = 0; index < HERO_FRAME_COUNT; index++) {
     ctx.save();
-    ctx.clearRect(ox, 0, 32, 32);
-
-    const isRun = index >= 1 && index <= 4;
-    const phase = isRun ? index - 1 : 0;
-    const bob = isRun && phase % 2 === 1 ? 1 : 0;
-    const hurt = index === 7;
-
-    let footA = 26;
-    let footB = 26;
-    let offA = -6;
-    let offB = 2;
-
-    if (isRun) {
-      const swing = [0, 2, 0, -2][phase] ?? 0;
-      const lift = [0, 1, 0, 1][phase] ?? 0;
-      offA = -6 + swing;
-      offB = 2 - swing;
-      footA = 26 - lift;
-      footB = 26 - (1 - lift);
-    } else if (index === 5) {
-      // jump: feet tucked
-      footA = 24;
-      footB = 24;
-      offA = -5;
-      offB = 1;
-    } else if (index === 6) {
-      // fall: feet spread
-      offA = -8;
-      offB = 4;
-    } else if (hurt) {
-      footA = 25;
-      footB = 25;
-      offA = -8;
-      offB = 4;
-    }
-
-    // shoes
-    ctx.fillStyle = shoe;
-    rounded(ctx, ox + 16 + offA, footA, 6, 4, 2);
+    ctx.translate(index * HERO_FRAME_SIZE, 0);
+    const tint = index === 7 ? NEON.magenta : NEON.cyan;
+    const stride = [0, -3, 0, 3, 0, -1, -4, -3][index];
+    const lift = index === 5 ? 3 : 0;
+    glow(ctx, tint, 4);
+    ctx.strokeStyle = hex(tint);
+    ctx.lineWidth = 1.2;
+    ctx.fillStyle = '#1c304a';
+    path(
+      ctx,
+      [
+        [8, 6],
+        [21, 6],
+        [26, 11],
+        [26, 20],
+        [21, 24],
+        [8, 24],
+        [5, 19],
+        [5, 11],
+      ],
+      true,
+    );
     ctx.fill();
-    rounded(ctx, ox + 16 + offB, footB, 6, 4, 2);
-    ctx.fill();
-
-    // body
-    ctx.fillStyle = body;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
-    ctx.fill();
-    ctx.fillStyle = bodyDark;
-    rounded(ctx, ox + 8, 21 + bob, 16, 6, 5);
-    ctx.fill();
-
-    // scarf
-    ctx.fillStyle = scarf;
-    rounded(ctx, ox + 8, 16 + bob, 16, 4, 2);
-    ctx.fill();
-    ctx.fillRect(ox + 21, 18 + bob, 5, 3);
-
-    // eyes
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 13, 12.5 + bob, 2.9);
-    ctx.fill();
-    circle(ctx, ox + 20, 12.5 + bob, 2.9);
-    ctx.fill();
-
-    if (hurt) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.4;
-      [13, 20].forEach((x) => {
-        ctx.beginPath();
-        ctx.moveTo(ox + x - 1.6, 11 + bob);
-        ctx.lineTo(ox + x + 1.6, 14.2 + bob);
-        ctx.moveTo(ox + x + 1.6, 11 + bob);
-        ctx.lineTo(ox + x - 1.6, 14.2 + bob);
-        ctx.stroke();
-      });
-    } else {
-      ctx.fillStyle = ink;
-      circle(ctx, ox + 14, 13.2 + bob, 1.3);
-      ctx.fill();
-      circle(ctx, ox + 21, 13.2 + bob, 1.3);
-      ctx.fill();
-    }
-
-    // arms
-    ctx.fillStyle = body;
-    if (index === 5) {
-      rounded(ctx, ox + 5, 10 + bob, 4, 8, 2);
-      ctx.fill();
-    } else {
-      rounded(ctx, ox + 5, 15 + bob, 4, 7, 2);
-      ctx.fill();
-      rounded(ctx, ox + 23, 15 + bob, 4, 7, 2);
-      ctx.fill();
-    }
-
-    // outline
-    ctx.strokeStyle = 'rgba(36, 26, 18, 0.55)';
-    ctx.lineWidth = 1;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
     ctx.stroke();
-
+    ctx.fillStyle = hex(tint);
+    ctx.fillRect(8, 10, 15, 5);
+    ctx.fillRect(9 + stride, 25 - lift, 6, 4);
+    ctx.fillRect(18 - stride, 25 - lift, 6, 4);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = hex(NEON.white);
+    ctx.fillRect(18, 11, 4, 2);
+    ctx.fillStyle = hex(NEON.magenta);
+    ctx.fillRect(12, 19, 7, 2);
     ctx.restore();
-  };
+  }
+}
 
-  for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
+function drawDisplay(ctx: Ctx): void {
+  const { WIDTH, HEIGHT } = GAME;
+  const vignette = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, 160, WIDTH / 2, HEIGHT / 2, 550);
+  vignette.addColorStop(0, '#00000000');
+  vignette.addColorStop(0.7, '#00000027');
+  vignette.addColorStop(1, '#00000090');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = '#00000016';
+  for (let y = 0; y < HEIGHT; y += 4) ctx.fillRect(0, y, WIDTH, 1);
 }
 
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
+  makeCanvas(scene, TEX.display, GAME.WIDTH, GAME.HEIGHT, drawDisplay);
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
@@ -441,9 +375,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
-    circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
-    ctx.fill();
+    ctx.fillRect(2, 2, 4, 4);
   });
 
   // Hero and walker are strips, so we slice them into frames manually.

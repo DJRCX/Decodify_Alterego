@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { hex, NEON } from '@/config/theme';
+import { addDisplayOverlay } from '@/core/background';
 import { bus } from '@/core/EventBus';
+import { playSfx } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
@@ -17,6 +20,7 @@ export class HudScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
+  private toastExpiry?: Phaser.Time.TimerEvent;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -28,45 +32,55 @@ export class HudScene extends Phaser.Scene {
   create(data: { levelId?: string }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
+    addDisplayOverlay(this, DEPTH.hud - 2);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, 54, 0x0b1220, 0.5)
+      .rectangle(0, 0, GAME.WIDTH, 54, NEON.void, 0.97)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
+    this.add.rectangle(GAME.WIDTH / 2, 54, GAME.WIDTH, 1, NEON.border).setDepth(DEPTH.hud);
+    this.add.rectangle(GAME.WIDTH / 2, 54, 184, 2, NEON.cyan).setDepth(DEPTH.hud);
+    for (const x of [118, GAME.WIDTH - 164, GAME.WIDTH - 53]) {
+      this.add.rectangle(x, 27, 1, 22, NEON.border).setDepth(DEPTH.hud);
+    }
 
     this.add.image(30, 27, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
 
     this.coinsText = this.add
-      .text(48, 27, '', { fontFamily: GAME.FONT, fontSize: '18px', color: '#ffe9a8' })
+      .text(48, 27, '', { fontFamily: GAME.MONO, fontSize: '18px', color: hex(NEON.lime) })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.scoreText = this.add
-      .text(136, 27, '', { fontFamily: GAME.MONO, fontSize: '14px', color: '#dbe7ff' })
+      .text(136, 27, '', { fontFamily: GAME.MONO, fontSize: '14px', color: hex(NEON.muted) })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.add
-      .text(GAME.WIDTH / 2, 16, level?.name ?? '', {
-        fontFamily: GAME.FONT,
-        fontSize: '17px',
-        color: '#ffffff',
+      .text(GAME.WIDTH / 2, 27, `${this.levelId}  //  ${level?.name ?? ''}`, {
+        fontFamily: GAME.MONO,
+        fontSize: '16px',
+        color: hex(NEON.white),
       })
-      .setOrigin(0.5, 0)
-      .setDepth(DEPTH.hud)
-      .setShadow(0, 2, '#00000088', 3);
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud);
 
     this.livesText = this.add
-      .text(GAME.WIDTH - 62, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
+      .text(GAME.WIDTH - 65, 27, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '20px',
+        color: hex(NEON.magenta),
+      })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
     this.add
-      .text(GAME.WIDTH - 24, 27, '❚❚', {
+      .text(GAME.WIDTH - 27, 27, '❚❚', {
         fontFamily: GAME.MONO,
         fontSize: '16px',
-        color: '#ffffff',
+        color: hex(NEON.cyan),
+        padding: { x: 11, y: 8 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
@@ -74,16 +88,16 @@ export class HudScene extends Phaser.Scene {
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
-        fontFamily: GAME.FONT,
-        fontSize: '16px',
-        color: '#ffffff',
-        backgroundColor: '#0b1220cc',
+      .text(GAME.WIDTH / 2, 72, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        color: hex(NEON.white),
+        backgroundColor: '#10182df4',
         padding: { x: 14, y: 8 },
         align: 'center',
         wordWrap: { width: 620 },
       })
-      .setOrigin(0.5)
+      .setOrigin(0.5, 0)
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
@@ -105,6 +119,7 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.events.once('shutdown', () => {
+      this.toastExpiry = undefined;
       this.unsubscribers.forEach((off) => off());
       this.unsubscribers = [];
       this.touch?.destroy();
@@ -121,23 +136,20 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showToast(text: string): void {
+    this.toastExpiry?.remove();
     this.tweens.killTweensOf(this.toast);
     this.toast.setText(text).setAlpha(0);
+    if (!text) return;
 
-    this.tweens.add({
-      targets: this.toast,
-      alpha: 1,
-      duration: 180,
-      onComplete: () => {
-        this.time.delayedCall(4200, () => {
-          this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
-        });
-      },
+    this.tweens.add({ targets: this.toast, alpha: 1, duration: 180 });
+    this.toastExpiry = this.time.delayedCall(4400, () => {
+      this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
     });
   }
 
   private pauseGame(): void {
     if (this.scene.isPaused(SCENES.GAME)) return;
+    playSfx('menu');
     this.scene.pause(SCENES.GAME);
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
   }

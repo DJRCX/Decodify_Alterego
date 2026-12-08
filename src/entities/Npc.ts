@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { hex, NEON } from '@/config/theme';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -42,7 +43,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
       .text(x, y + 19, this.npcName, {
         fontFamily: GAME.FONT,
         fontSize: '11px',
-        color: '#dbe7ff',
+        color: hex(NEON.lime),
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.npcs);
@@ -82,8 +83,8 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
       .text(this.x, this.y - 24, line, {
         fontFamily: GAME.FONT,
         fontSize: '12px',
-        color: '#0d1117',
-        backgroundColor: '#f4f8ff',
+        color: hex(NEON.white),
+        backgroundColor: hex(NEON.panel),
         padding: { x: 8, y: 6 },
         align: 'center',
         wordWrap: { width: 200 },

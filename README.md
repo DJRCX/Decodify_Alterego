@@ -31,7 +31,7 @@ The game must remain named **Decodify** across the title screen, browser tab (`i
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+Touch devices get on-screen controls automatically. Signal Lost generates its sound effects in the browser after the first input; no audio files or network access are required.
 
 ## Hackathon rules and judging
 

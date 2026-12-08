@@ -172,3 +172,90 @@ test('zero grace periods preserve jump and S drops through a one-way platform', 
   await page.keyboard.up('KeyS');
   await expect.poll(playerY).toBeGreaterThan(410);
 });
+
+test('Signal Lost frames gameplay and plays synthesized feedback on real interactions', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.addInitScript(() => {
+    const probe = { tones: [] as number[], sawHitstop: false };
+    Object.assign(window, { __signalProbe: probe });
+    const createOscillator = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      const oscillator = createOscillator.call(this);
+      const parameter = oscillator.frequency;
+      const setValue = parameter.setValueAtTime.bind(parameter);
+      parameter.setValueAtTime = (frequency, time) => {
+        probe.tones.push(frequency);
+        return setValue(frequency, time);
+      };
+      return oscillator;
+    };
+  });
+  await bootToLevel(page);
+
+  const frame = await page.evaluate(() => {
+    const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+    const camera = scene.cameras.main;
+    return {
+      zoom: camera.zoom,
+      y: camera.height / 2 + (scene.player.y - camera.midPoint.y) * camera.zoom,
+    };
+  });
+  expect(frame.zoom).toBeGreaterThan(1);
+  expect(frame.y).toBeLessThan(390);
+
+  const tones = () => page.evaluate(() => (window as any).__signalProbe.tones as number[]);
+  await expect.poll(tones).toContain(480);
+  await page.evaluate(() => {
+    const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+    scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
+  });
+  await expect.poll(tones).toContain(392);
+  await expect.poll(() => activeScenes(page)).toContain('Result');
+  await page.keyboard.press('KeyR');
+  await expect.poll(() => activeScenes(page)).toContain('Hud');
+  await page.waitForFunction(
+    () => (window as any).__DECODIFY__.scene.getScene('Game').player.body.blocked.down,
+  );
+
+  const beforeJump = (await tones()).length;
+  await page.keyboard.down('Space');
+  await expect.poll(tones).toContain(220);
+  await page.keyboard.up('Space');
+  await expect.poll(async () => (await tones()).slice(beforeJump)).toContain(105);
+
+  await page.evaluate(() => {
+    const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+    const coin = scene.groups.coins.getChildren()[0];
+    scene.player.body.reset(coin.x, coin.y);
+  });
+  await expect.poll(tones).toContain(740);
+
+  await page.evaluate(() => {
+    const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+    const enemy = scene.groups.enemies.getChildren()[0];
+    scene.physics.world.once('pause', () => ((window as any).__signalProbe.sawHitstop = true));
+    scene.player.body.reset(enemy.x, enemy.body.top - 15);
+    scene.player.body.setVelocityY(250);
+  });
+  await expect.poll(tones).toContain(205);
+  expect(await page.evaluate(() => (window as any).__signalProbe.sawHitstop)).toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+        return scene.physics.world.isPaused;
+      }),
+    )
+    .toBe(false);
+
+  await page.evaluate(() => {
+    const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+    const enemy = scene.groups.enemies.getChildren().find((entity: any) => entity.alive);
+    scene.player.body.reset(enemy.x, enemy.y);
+  });
+  await expect.poll(tones).toContain(360);
+
+  expect(errors, errors.join('\n')).toEqual([]);
+});

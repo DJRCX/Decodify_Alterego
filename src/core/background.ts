@@ -1,48 +1,71 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { TEX } from '@/core/textures';
 import type { Theme } from '@/types';
+import { seededRandom } from '@/utils/math';
 
-/**
- * Cheap parallax backdrop: three layers of shapes at different scroll factors.
- * No textures, no assets. Swap in tile sprites if you want a richer look.
- */
-export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+export function prefersReducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+export function createBackground(
+  scene: Phaser.Scene,
+  theme: Theme,
+  widthPx: number,
+  heightPx: number = GAME.HEIGHT,
+): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
 
-  // Sun / moon, pinned to the camera.
-  const sun = scene.add
+  const grid = scene.add
     .graphics()
-    .setScrollFactor(0)
+    .setScrollFactor(0.15)
     .setDepth(DEPTH.hills - 1);
-  sun.fillStyle(0xffffff, 0.18);
-  sun.fillCircle(GAME.WIDTH - 150, 110, 80);
-  sun.fillStyle(0xffffff, 0.3);
-  sun.fillCircle(GAME.WIDTH - 150, 110, 52);
-
-  const farWidth = widthPx * 0.25 + GAME.WIDTH;
-  const far = scene.add.graphics().setScrollFactor(0.25).setDepth(DEPTH.hills);
-  far.fillStyle(theme.hillFar, 1);
-  for (let x = -80; x < farWidth + 200; x += 180) {
-    far.fillEllipse(x, GAME.HEIGHT - 6, 340, 220);
+  const gridWidth = GAME.WIDTH + widthPx * 0.15 + 96;
+  const gridHeight = GAME.HEIGHT + heightPx * 0.15 + 96;
+  for (let x = -96; x <= gridWidth; x += 24) {
+    grid.lineStyle(1, theme.cloud, x % 96 === 0 ? 0.31 : 0.13);
+    grid.lineBetween(x, -96, x, gridHeight);
+  }
+  for (let y = -96; y <= gridHeight; y += 24) {
+    grid.lineStyle(1, theme.cloud, y % 96 === 0 ? 0.31 : 0.13);
+    grid.lineBetween(-96, y, gridWidth, y);
   }
 
-  const nearWidth = widthPx * 0.45 + GAME.WIDTH;
-  const near = scene.add
-    .graphics()
-    .setScrollFactor(0.45)
-    .setDepth(DEPTH.hills + 1);
-  near.fillStyle(theme.hillNear, 1);
-  for (let x = 40; x < nearWidth + 200; x += 240) {
-    near.fillEllipse(x, GAME.HEIGHT + 18, 420, 210);
+  const signal = scene.add.graphics().setScrollFactor(0.21).setDepth(DEPTH.hills);
+  for (let x = 210; x < GAME.WIDTH + widthPx * 0.21; x += 620) {
+    signal.lineStyle(1, theme.accent, 0.22).strokeCircle(x, 154, 72);
+    signal.lineStyle(1, theme.accent, 0.11).strokeCircle(x, 154, 87);
+    signal.lineBetween(x - 96, 154, x + 96, 154);
+    signal.lineBetween(x, 58, x, 250);
+    signal.fillStyle(theme.accent, 0.44).fillRect(x - 2, 152, 4, 4);
   }
 
-  const cloudWidth = widthPx * 0.1 + GAME.WIDTH;
-  const clouds = scene.add.graphics().setScrollFactor(0.1).setDepth(DEPTH.clouds);
-  clouds.fillStyle(theme.cloud, 0.75);
-  let seed = 3;
-  for (let x = 0; x < cloudWidth + 300; x += 260) {
-    const y = 70 + ((seed = (seed * 7 + 5) % 11) / 11) * 110;
-    clouds.fillEllipse(x, y, 150, 34);
-    clouds.fillEllipse(x + 50, y - 12, 100, 30);
+  for (const [factor, base, color, seed] of [
+    [0.28, 358, theme.hillFar, 23],
+    [0.46, 434, theme.hillNear, 47],
+  ] as const) {
+    const skyline = scene.add
+      .graphics()
+      .setScrollFactor(factor)
+      .setDepth(DEPTH.hills + 1);
+    const random = seededRandom(seed);
+    const bottom = Math.max(heightPx, GAME.HEIGHT) + 240;
+    for (let x = -70; x < GAME.WIDTH + widthPx * factor + 100;) {
+      const width = 25 + Math.floor(random() * 52);
+      const y = base - Math.floor(random() * 136);
+      skyline.fillStyle(color, 0.94).fillRect(x, y, width, bottom - y);
+      skyline.lineStyle(1, theme.cloud, 0.38).lineBetween(x, y, x + width, y);
+      skyline.fillStyle(theme.accent, 0.28);
+      for (let j = 10; j < width - 5; j += 11) {
+        for (let k = 12; k < base - y + 46; k += 14) {
+          if (random() > 0.76) skyline.fillRect(x + j, y + k, 3, 2);
+        }
+      }
+      x += width + 8 + Math.floor(random() * 22);
+    }
   }
+}
+
+export function addDisplayOverlay(scene: Phaser.Scene, depth = -1): void {
+  scene.add.image(0, 0, TEX.display).setOrigin(0).setScrollFactor(0).setDepth(depth);
 }
