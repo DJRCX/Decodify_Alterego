@@ -35,6 +35,7 @@ export class LevelManager {
 
   private solidGrid = new Set<string>();
   private spawned: Phaser.GameObjects.GameObject[] = [];
+  private objectIds = new WeakMap<Phaser.GameObjects.GameObject, number>();
 
   constructor(
     private scene: GameScene,
@@ -61,6 +62,10 @@ export class LevelManager {
   /** Tile coordinates -> centre of that tile, in pixels. */
   tileToWorld(tx: number, ty: number): { x: number; y: number } {
     return { x: tileCenter(tx, this.tileSize), y: tileCenter(ty, this.tileSize) };
+  }
+
+  objectId(object: Phaser.GameObjects.GameObject): number | undefined {
+    return this.objectIds.get(object);
   }
 
   /** Is the tile under this world position solid? Used for ledge detection. */
@@ -153,7 +158,7 @@ export class LevelManager {
   }
 
   private spawnObjects(): void {
-    for (const spec of this.def.objects ?? []) {
+    for (const [index, spec] of (this.def.objects ?? []).entries()) {
       const world = {
         ...spec,
         x: tileCenter(spec.x, this.tileSize),
@@ -163,6 +168,7 @@ export class LevelManager {
       const object = createEntity(this.scene, world);
       if (!object) continue;
       this.spawned.push(object);
+      this.objectIds.set(object, index);
 
       if (spec.type === 'goal') this.goal = object as Goal;
     }

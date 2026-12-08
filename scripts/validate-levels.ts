@@ -53,7 +53,7 @@ for (const file of files) {
   errorCount += errors.length;
   warningCount += warnings.length;
 
-  const id = (raw as { id?: unknown }).id;
+  const id = (raw as { id?: unknown } | null)?.id;
   if (typeof id === 'string') {
     const previous = ids.get(id);
     if (previous) {

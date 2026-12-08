@@ -49,6 +49,9 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
   if (level.tileSize !== undefined && (!isFiniteNumber(level.tileSize) || level.tileSize <= 0)) {
     fail('`tileSize` must be a positive number when provided');
   }
+  if (!isRecord(level.playerStart)) {
+    fail('`playerStart` must be an object with numeric `x` and `y`');
+  }
 
   // ---- map -------------------------------------------------------------
   if (!Array.isArray(level.map) || level.map.length === 0) {

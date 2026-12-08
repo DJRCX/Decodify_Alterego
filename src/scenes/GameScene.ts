@@ -142,7 +142,11 @@ export class GameScene extends Phaser.Scene {
 
   private setupCollisions(): void {
     this.physics.add.collider(this.player, this.level.solids);
-    this.physics.add.collider(this.player, this.level.oneways);
+    this.physics.add.collider(this.player, this.level.oneways, undefined, (_player, platform) =>
+      this.player.collidesWithOneWay(
+        (platform as Phaser.GameObjects.GameObject).body as Phaser.Physics.Arcade.StaticBody,
+      ),
+    );
     this.physics.add.collider(this.player, this.groups.platforms);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
@@ -193,7 +197,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
-    gameState.addCoin();
+    gameState.addCoin(this.level.objectId(coin));
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -206,7 +210,7 @@ export class GameScene extends Phaser.Scene {
     if (stomping) {
       enemy.kill();
       player.bounce();
-      gameState.addScore(enemy.points);
+      gameState.addScore(enemy.points, this.level.objectId(enemy));
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
       return;
@@ -256,7 +260,7 @@ export class GameScene extends Phaser.Scene {
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
     });
 
     const next = nextLevel(this.levelDef.id);
@@ -265,7 +269,7 @@ export class GameScene extends Phaser.Scene {
     bus.emit('level:complete', {
       levelId: this.levelDef.id,
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
       lives: gameState.lives,
     });
 

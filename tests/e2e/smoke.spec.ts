@@ -112,3 +112,63 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   expect(await activeScenes(page)).toContain('Hud');
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('U unlocks level 2 for keyboard selection and returning keeps it unlocked', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+
+  await page.keyboard.press('KeyZ');
+  await expect.poll(() => activeScenes(page)).toContain('LevelSelect');
+  await page.keyboard.press('KeyU');
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('decodify.save.v1') ?? '{}').unlocked ?? []),
+    )
+    .toContain('1-2');
+  await page.keyboard.press('KeyD');
+  await page.keyboard.press('KeyW');
+  await expect.poll(() => activeScenes(page)).toContain('Game');
+  const activeLevel = () =>
+    page.evaluate(() => (window as any).__DECODIFY__.scene.getScene('Game').levelDef.id);
+  expect(await activeLevel()).toBe('1-2');
+
+  await page.keyboard.press('Escape');
+  await expect.poll(() => activeScenes(page)).toContain('Pause');
+  await page.keyboard.press('KeyQ');
+  await expect.poll(() => activeScenes(page)).toContain('LevelSelect');
+  await page.keyboard.press('Digit2');
+  await expect.poll(() => activeScenes(page)).toContain('Game');
+  expect(await activeLevel()).toBe('1-2');
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('zero grace periods preserve jump and S drops through a one-way platform', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('decodify.tuning.v1', JSON.stringify({ coyoteMs: 0, jumpBufferMs: 0 }));
+    localStorage.setItem('decodify.save.v1', JSON.stringify({ version: 1, unlocked: ['1-2'], best: {} }));
+  });
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('LevelSelect');
+  await page.keyboard.press('Digit2');
+  await expect.poll(() => activeScenes(page)).toContain('Hud');
+
+  await page.waitForFunction(
+    () => (window as any).__DECODIFY__.scene.getScene('Game').player.body.blocked.down,
+  );
+  const playerY = () =>
+    page.evaluate(() => (window as any).__DECODIFY__.scene.getScene('Game').player.y);
+  await page.keyboard.down('Space');
+  await expect.poll(playerY).toBeLessThan(440);
+  await page.keyboard.up('Space');
+
+  await page.evaluate(() => {
+    const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+    scene.player.body.reset(360, 342);
+  });
+  await expect.poll(playerY).toBeCloseTo(371);
+  await page.keyboard.down('KeyS');
+  await expect.poll(playerY).toBeGreaterThan(375);
+  await page.keyboard.up('KeyS');
+  await expect.poll(playerY).toBeGreaterThan(410);
+});

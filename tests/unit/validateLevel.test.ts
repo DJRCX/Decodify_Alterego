@@ -36,6 +36,11 @@ describe('validateLevel', () => {
     expect(errors.join('\n')).toContain('inside a solid tile');
   });
 
+  it.each([undefined, null])('rejects a missing or invalid playerStart (%s)', (playerStart) => {
+    const { errors } = validateLevel(level({ playerStart }));
+    expect(errors.join('\n')).toContain('`playerStart` must be an object');
+  });
+
   it('rejects a level with no goal', () => {
     const { errors } = validateLevel(level({ objects: [] }));
     expect(errors.join('\n')).toContain('no `goal`');

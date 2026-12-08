@@ -38,6 +38,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCutDone = true;
   private invulnUntil = 0;
   private facing = 1;
+  private dropPlatform?: Phaser.Physics.Arcade.StaticBody;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -62,18 +63,43 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return time < this.invulnUntil;
   }
 
+  collidesWithOneWay(platform: Phaser.Physics.Arcade.StaticBody): boolean {
+    if (this.dropPlatform === platform) return false;
+    if (
+      input.down &&
+      this.body.velocity.y >= 0 &&
+      this.body.prev.y + this.body.height <= platform.top + 1
+    ) {
+      this.dropPlatform = platform;
+      this.coyote = 0;
+      return false;
+    }
+    return true;
+  }
+
   override update(time: number, delta: number): void {
     if (this.dead) return;
 
     const dt = Math.min(delta, 40) / 1000;
     const onGround = this.body.blocked.down;
+    const platform = this.dropPlatform;
+    if (
+      platform &&
+      (this.body.top >= platform.top ||
+        this.body.bottom <= platform.top ||
+        this.body.right <= platform.left ||
+        this.body.left >= platform.right)
+    ) {
+      this.dropPlatform = undefined;
+    }
 
     // Terminal velocity is enforced here so the tuning panel can change it.
     this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
 
     // --- coyote time + jump buffer -------------------------------------
     this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
-    if (input.consumeJump()) this.buffer = TUNING.jumpBufferMs;
+    const jumpPressed = input.consumeJump();
+    if (jumpPressed) this.buffer = TUNING.jumpBufferMs;
     else this.buffer = Math.max(0, this.buffer - delta);
 
     // --- horizontal movement -------------------------------------------
@@ -90,8 +116,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // --- jump ------------------------------------------------------------
     // A grounded jump wins. If there is no coyote time left, the subclass gets
     // a chance to spend the press on an air jump instead.
-    if (this.buffer > 0) {
-      if (this.coyote > 0) {
+    if (jumpPressed || this.buffer > 0) {
+      if (onGround || this.coyote > 0) {
         this.body.setVelocityY(-TUNING.jumpVelocity);
         this.buffer = 0;
         this.coyote = 0;

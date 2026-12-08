@@ -118,7 +118,6 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private startNext(levelId: string): void {
-    gameState.startLevel(levelId);
     this.scene.start(SCENES.GAME, { levelId });
   }
 
