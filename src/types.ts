@@ -110,6 +110,7 @@ export interface GameEvents {
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
   'signal:changed': { phase?: RelayPhase; echoSeconds?: number };
+  'oracle:status': { online: boolean };
 }
 
 /** Result handed to the ResultScene. */

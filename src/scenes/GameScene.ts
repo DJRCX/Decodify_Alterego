@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { oracle, type RetryHint } from '@/ai/oracle';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { NEON, resolveTheme } from '@/config/theme';
@@ -66,6 +67,7 @@ export class GameScene extends Phaser.Scene {
   private fallSpeed = 0;
   private reduceMotion = false;
   private tuning?: TuningPanel;
+  private oracleScene?: { spoken: Set<Npc>; hint?: RetryHint };
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -98,6 +100,8 @@ export class GameScene extends Phaser.Scene {
     this.nextGlitchSfx = 0;
     this.signalStatus = '';
     gameState.startLevel(def.id);
+    const retryHint = oracle.takeRetryHint(def.id);
+    this.oracleScene = { spoken: new Set(), hint: retryHint };
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -122,8 +126,9 @@ export class GameScene extends Phaser.Scene {
     this.setupCollisions();
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
-    this.scene.launch(SCENES.HUD, { levelId: def.id });
+    this.scene.launch(SCENES.HUD, { levelId: def.id, retryHint: retryHint?.authored });
     this.scene.bringToTop(SCENES.HUD);
+    if (retryHint) this.time.delayedCall(0, () => this.rephraseHint(retryHint));
 
     bus.emit('level:started', {
       levelId: def.id,
@@ -137,6 +142,7 @@ export class GameScene extends Phaser.Scene {
     this.bindKeys();
 
     this.events.once('shutdown', () => {
+      this.oracleScene = undefined;
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -208,7 +214,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
-      (object as Npc).talk(this.time.now);
+      this.talkToNpc(object as Npc);
     });
 
     if (this.level.goal) {
@@ -234,6 +240,44 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* ------------------------------------------------------- interaction */
+
+  private oracleContext() {
+    return {
+      level: this.levelDef.name,
+      theme: this.levelDef.theme ?? 'meadow',
+      deaths: oracle.deathsFor(this.levelDef.id),
+      score: gameState.score,
+    };
+  }
+
+  private talkToNpc(npc: Npc): void {
+    npc.talk(this.time.now);
+    const scene = this.oracleScene;
+    if (!scene || scene.spoken.has(npc)) return;
+    scene.spoken.add(npc);
+    void oracle.dialogue(this.oracleContext(), npc.npcName).then((lines) => {
+      if (this.oracleScene !== scene || this.finished || !npc.active) return;
+      bus.emit('oracle:status', { online: oracle.online });
+      if (lines) npc.setLines(lines);
+    });
+  }
+
+  private recordDeath(): void {
+    const hint = oracle.recordDeath(this.levelDef.id, this.player.x / this.level.tileSize);
+    if (!hint || !this.oracleScene) return;
+    this.oracleScene.hint = hint;
+    bus.emit('toast', { text: hint.authored });
+    this.rephraseHint(hint);
+  }
+
+  private rephraseHint(hint: RetryHint): void {
+    const scene = this.oracleScene;
+    void oracle.rephrase(this.levelDef.id, this.oracleContext(), hint).then((text) => {
+      if (!scene || this.oracleScene !== scene || this.finished) return;
+      bus.emit('oracle:status', { online: oracle.online });
+      if (text && scene.hint === hint) bus.emit('toast', { text });
+    });
+  }
 
   private updateSignal(delta: number): void {
     this.signalTime += delta;
@@ -302,6 +346,7 @@ export class GameScene extends Phaser.Scene {
     playSfx('hurt');
     this.burst(player.x, player.y, NEON.magenta, 8);
     if (!this.reduceMotion) this.cameras.main.shake(130, 0.006);
+    this.recordDeath();
     if (!gameState.loseLife()) {
       this.echo?.reset();
       this.gameOver();
@@ -326,6 +371,7 @@ export class GameScene extends Phaser.Scene {
 
     this.echo?.reset();
     this.player.kill();
+    this.recordDeath();
     const alive = gameState.loseLife();
     playSfx('hurt');
     if (!this.reduceMotion) this.cameras.main.shake(140, 0.009);

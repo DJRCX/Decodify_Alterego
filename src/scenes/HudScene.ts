@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { oracle } from '@/ai/oracle';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { hex, NEON } from '@/config/theme';
 import { addDisplayOverlay } from '@/core/background';
@@ -31,7 +32,7 @@ export class HudScene extends Phaser.Scene {
     super(SCENES.HUD);
   }
 
-  create(data: { levelId?: string }): void {
+  create(data: { levelId?: string; retryHint?: string }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
     const hasSignal = level?.objects?.some(
@@ -64,6 +65,19 @@ export class HudScene extends Phaser.Scene {
       .text(136, 27, '', { fontFamily: GAME.MONO, fontSize: '14px', color: hex(NEON.muted) })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
+
+    const oracleStatus = this.add
+      .text(GAME.WIDTH - 175, 27, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(DEPTH.hud);
+    const showOracle = (online: boolean) =>
+      oracleStatus
+        .setText(online ? 'ORACLE: ONLINE' : 'ORACLE: OFFLINE')
+        .setColor(hex(online ? NEON.lime : NEON.muted));
+    showOracle(oracle.online);
 
     this.add
       .text(GAME.WIDTH / 2, 27, `${this.levelId}  //  ${level?.name ?? ''}`, {
@@ -156,16 +170,22 @@ export class HudScene extends Phaser.Scene {
       this.unsubscribers.push(bus.on('signal:changed', showSignal));
     }
 
+    const intro =
+      !data.retryHint && level?.hint
+        ? this.time.delayedCall(400, () => this.showToast(level.hint ?? ''))
+        : undefined;
     this.unsubscribers.push(
       bus.on('coins:changed', () => this.refreshStats()),
       bus.on('score:changed', () => this.refreshStats()),
       bus.on('lives:changed', () => this.refreshStats()),
-      bus.on('toast', ({ text }) => this.showToast(text)),
+      bus.on('oracle:status', ({ online }) => showOracle(online)),
+      bus.on('toast', ({ text }) => {
+        intro?.remove();
+        this.showToast(text);
+      }),
     );
 
-    if (level?.hint) {
-      this.time.delayedCall(400, () => this.showToast(level.hint ?? ''));
-    }
+    if (data.retryHint) this.showToast(data.retryHint);
 
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
       this.touch = new TouchControls(this);

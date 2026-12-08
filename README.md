@@ -53,16 +53,48 @@ Touch devices get on-screen controls automatically. Signal Lost generates its so
 
 A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
 
-## What is in the box
+## Levels
 
 - **1-1 “First Steps”** introduces movement and sentries; **1-2 “The Toolkit”** adds a moving lift, a spring, and drop-through rails.
 - **1-3 “Relay Tower”**: touch a relay to swap blue-cross and red-stripe bridges. Practice on the runway, then hit relays in midair to make your next landing solid.
 - **1-4 “Corrupted Core”**: the Echo Glitch appears after a three-second countdown and replays your own path. Keep moving across the relay bridges and timed Glitch Blocks; lime is the warning that a block is about to turn off.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
+
+## Mechanics
+
+- **Signal Relay:** Touch or jump into a switch to flip which color is solid. Crosses mark blue bridges; stripes mark red. A short cooldown prevents repeated toggles.
+- **Glitch Blocks:** Timed platforms cycle from solid to lime warning to ghosted. Use the warning to plan your next jump.
+- **Echo Glitch:** A hostile replay retraces your movements three seconds after you make them. Restarting clears the trail.
+
+## Oracle and offline play
+
+The game runs fully offline by default, with all levels, authored dialogue, and retry hints available. Speaking to Keeper or Oracle immediately shows authored dialogue; a valid model reply can update their next lines using the level, theme, deaths, and score. Losing three lives in the same obstacle zone shows an authored hint immediately and again on your next attempt. If enabled, the Oracle can rephrase it with one request per zone per browser session, including retries. Requests never block play, and invalid replies, outages, or the 25-second timeout leave the authored text in place.
+
+The HUD says **ORACLE: ONLINE** after a valid response and **ORACLE: OFFLINE** before the first valid response or after a failed request. The model supplies text only; it never changes physics, unlocks, levels, or scores.
+
+### Enable the Oracle with Groq
+
+1. Copy `.env.example` to `.env.local`.
+2. Set the following values and put your Groq key in the server-only `FREELLMAPI_KEY` field:
+
+   ```dotenv
+   VITE_AI_ENABLED=true
+   VITE_AI_BASE_URL=/llm/v1
+   VITE_AI_MODEL=openai/gpt-oss-20b
+   VITE_AI_REASONING_EFFORT=low
+   FREELLMAPI_URL=https://api.groq.com/openai
+   FREELLMAPI_KEY=
+   ```
+
+3. Restart `npm run dev`, start 1-1, and walk into Keeper. To try adaptive hints, lose three lives at the same obstacle and select **Try again**.
+
+Vite adds the key when proxying the request upstream; the browser never receives it. Keep the dev server local and never commit `.env.local` or put a key in a `VITE_` variable. To demo fallback, set `VITE_AI_ENABLED=false` (or remove `.env.local`) and restart Vite. Static builds work offline; live Oracle access on a hosted build requires a server-side proxy that you operate. See [docs/AI.md](docs/AI.md) for other OpenAI-compatible gateways.
+
+## Credits
+
+- **Forkship / Decode December:** [Decodify Starter](https://github.com/Forkship/Decodify_Starter), base game and workshop materials.
+- **Game and tooling:** [Phaser](https://phaser.io/) and Arcade Physics, [TypeScript](https://www.typescriptlang.org/), [Vite](https://vite.dev/), [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/), and [Prettier](https://prettier.io/).
+- **Art and audio:** Signal Lost's art and sound effects are generated in-game with Canvas and Web Audio. No external game artwork or audio is required.
+- **Optional runtime AI:** [Groq](https://groq.com/) serves OpenAI's gpt-oss-20b via its OpenAI-compatible API. A compatible local gateway such as [FreeLLMAPI](https://freellmapi.co/) can be used instead.
 
 ## Project map
 
@@ -70,7 +102,7 @@ A strong non-AI game competes at full 100% weight. If you add AI, the game must 
 src/
   main.ts                 Phaser config + scene list
   types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
+  ai/                     OpenAI-compatible client and optional Oracle
   config/                 game size, depth, physics tuning, themes
   core/                   event bus, entity registry, procedural art, animations
   content/                hero spec + custom entity registrations
@@ -102,7 +134,7 @@ docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEV
 | Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
 | Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
 | Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
+| Enable the Oracle | Follow [the Groq setup](#enable-the-oracle-with-groq) or [docs/AI.md](docs/AI.md) |
 
 ## Scripts and submission check
 

@@ -229,6 +229,52 @@ test('the Echo Glitch appears, hurts a stationary player, and resets on restart'
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+test('the offline Oracle keeps authored dialogue and offers a hint after three deaths in a zone', async ({ page }) => {
+  const errors = collectErrors(page);
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/chat/completions')) requests.push(request.url());
+  });
+  await bootToLevel(page);
+  const oracleStatus = () => page.evaluate(() => {
+    const hud = (window as any).__DECODIFY__.scene.getScene('Hud');
+    return hud.children.list.find((child: any) => child.text?.startsWith('ORACLE:'))?.text;
+  });
+  expect(await oracleStatus()).toBe('ORACLE: OFFLINE');
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(() => page.evaluate(() => {
+    const game = (window as any).__DECODIFY__.scene.getScene('Game');
+    return game.groups.npcs.getChildren()[0].bubble?.text;
+  })).toContain('The network went dark');
+  await page.keyboard.up('ArrowRight');
+
+  for (const lives of ['♥♥♡', '♥♡♡', '♡♡♡']) {
+    await page.evaluate(() => {
+      const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+      scene.player.body.reset(700, 520);
+    });
+    await expect.poll(() => page.evaluate(() => {
+      const game = (window as any).__DECODIFY__;
+      return game.scene.getScene('Hud').livesText?.text;
+    })).toBe(lives);
+    if (lives !== '♡♡♡') {
+      await page.waitForFunction(() => {
+        const scene = (window as any).__DECODIFY__.scene.getScene('Game');
+        return !scene.dying && scene.player.x < 200;
+      });
+    }
+  }
+  await expect.poll(() => activeScenes(page)).toContain('Result');
+  await page.keyboard.press('KeyR');
+  await expect.poll(() => activeScenes(page)).toContain('Hud');
+  await expect.poll(() => page.evaluate(() =>
+    (window as any).__DECODIFY__.scene.getScene('Hud').toast.text,
+  )).toContain('Build speed before the gap');
+  expect(await oracleStatus()).toBe('ORACLE: OFFLINE');
+  expect(requests).toEqual([]);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test('Signal Lost frames gameplay and plays synthesized feedback on real interactions', async ({
   page,
 }) => {
